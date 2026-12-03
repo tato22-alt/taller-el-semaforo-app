@@ -17,9 +17,9 @@ describe('estado de una orden', () => {
     expect(estadoDeOrden(orden({ facturada: true, diasParaVencer: -5 }))).toBe('facturada')
   })
 
-  it('por vencer desde 30 días antes, y vencida desde el día siguiente al vencimiento', () => {
-    expect(estadoDeOrden(orden({ diasParaVencer: 31 }))).toBe('vigente')
-    expect(estadoDeOrden(orden({ diasParaVencer: 30 }))).toBe('por_vencer')
+  it('por vencer desde 60 días antes (RF-1508), y vencida desde el día siguiente al vencimiento', () => {
+    expect(estadoDeOrden(orden({ diasParaVencer: 61 }))).toBe('vigente')
+    expect(estadoDeOrden(orden({ diasParaVencer: 60 }))).toBe('por_vencer')
     expect(estadoDeOrden(orden({ diasParaVencer: 0 }))).toBe('por_vencer')
     expect(estadoDeOrden(orden({ diasParaVencer: -1 }))).toBe('vencida')
   })

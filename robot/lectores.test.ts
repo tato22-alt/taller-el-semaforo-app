@@ -724,7 +724,7 @@ describe('asunto de las facturas enviadas', () => {
 })
 
 describe('el robot', () => {
-  const codigo = [...fuentes.map((n) => join('lectores', n)), 'calendario.js', 'mandar.js', 'barrido.js', 'robot.gs'].map((n) => ({ nombre: n, texto: readFileSync(join(CARPETA, n), 'utf8') }))
+  const codigo = [...fuentes.map((n) => join('lectores', n)), 'calendario.js', 'mandar.js', 'resumen.js', 'barrido.js', 'robot.gs'].map((n) => ({ nombre: n, texto: readFileSync(join(CARPETA, n), 'utf8') }))
 
   it('no guarda enlaces que inician sesión en un portal sin clave (R2)', () => {
     const { sinEnlacesDeSesion } = runInNewContext(readFileSync(join(DIR_LECTORES, 'claves.js'), 'utf8') + '\n;({ sinEnlacesDeSesion })', {}) as {
@@ -821,11 +821,14 @@ describe('el robot', () => {
     // mandarle nada a nadie; invitar sí, y eso lo prueba calendario.test.ts.
     // gmail.compose, desde la spec 016: crear el borrador de la factura. Google no tiene un permiso que
     // deje crear borradores sin dejar mandar: que el robot no manda lo garantiza el test de abajo.
+    // gmail.insert, desde la enmienda del 2026-12-03 de la spec 015: dejar el resumen de los lunes en la
+    // bandeja del taller. Agrega un mail al buzón propio; no deja mandar.
     const manifiesto = JSON.parse(readFileSync(join(CARPETA, 'appsscript.json'), 'utf8')) as { oauthScopes: string[] }
     expect([...manifiesto.oauthScopes].sort()).toEqual([
       'https://www.googleapis.com/auth/calendar',
       'https://www.googleapis.com/auth/drive.file',
       'https://www.googleapis.com/auth/gmail.compose',
+      'https://www.googleapis.com/auth/gmail.insert',
       'https://www.googleapis.com/auth/gmail.readonly',
       'https://www.googleapis.com/auth/script.external_request',
       'https://www.googleapis.com/auth/spreadsheets.currentonly',
@@ -836,9 +839,14 @@ describe('el robot', () => {
     // GmailApp y MailApp quedan afuera enteros: piden el permiso total de Gmail. De los borradores, sólo
     // crearlos y mirar si siguen (spec 016): mandarlos, cambiarlos o borrarlos, no.
     const prohibido = /\b(GmailApp|MailApp)\b|sendEmail|createDraft|\.(send|trash|untrash|modify|batchModify|batchDelete|import|insert)\s*\(|Gmail\.Users\.(Labels|Settings)|Drafts\.(?!create\b|get\b)|Messages\.(remove|delete)/
+    // La única excepción (RF-1510): resumen.js deja el resumen de los lunes en la bandeja del taller con
+    // una sola llamada a Messages.insert, sin destinatario. En ningún otro archivo, y una sola vez.
+    const elResumen = /Gmail\.Users\.Messages\.insert\(/g
     for (const { nombre, texto } of codigo) {
       const sinComentarios = texto.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '')
-      expect(sinComentarios, nombre).not.toMatch(prohibido)
+      const permitidos = nombre === 'resumen.js' || nombre === 'robot.gs' ? 1 : 0
+      expect((sinComentarios.match(elResumen) ?? []).length, nombre).toBe(permitidos)
+      expect(sinComentarios.replace(elResumen, ''), nombre).not.toMatch(prohibido)
     }
   })
 

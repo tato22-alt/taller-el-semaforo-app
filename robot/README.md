@@ -399,3 +399,24 @@ monto. Para las que ya estaban cargadas sin monto: después de pegar este `robot
 Relee los PDF que ya están en Drive (no le pide nada a Gmail), anota el monto en la pestaña "ordenes" y se
 lo pasa a la base, que lo pone sólo si la orden no tenía ninguno. Si se acaba el tiempo, se corre de nuevo y
 sigue donde quedó.
+
+## El resumen de los lunes (2026-12-03)
+
+Los lunes, desde las 8, el robot deja en la bandeja del Gmail del taller un mail con las órdenes de trabajo
+sin factura que vencen en los próximos 60 días: compañía, auto, patente, siniestro y cuándo vence. Avisa
+también si las facturas de ARCA en la app están atrasadas (sin el archivo del mes, "sin factura" puede ser
+mentira) o si el robot dejó de subir órdenes. **Si un lunes no llega, el robot está parado.**
+
+**No se manda a nadie:** el mail se agrega directo a la bandeja (Gmail `messages.insert`), sin destinatario.
+No sale de la casilla (R1, con la excepción de la spec 015, RF-1510).
+
+Para instalarlo, desde la compu, con la cuenta del taller, y con la migración
+`20261203120000_resumen_de_los_lunes.sql` de `semaforo-base` aplicada:
+
+1. Pegá **los dos archivos** nuevos: `appsscript.json` y `robot.gs`. Guardá.
+2. Arriba, elegí la función **`dejarResumenAhora`** y tocá **Ejecutar**.
+   - Google pide un permiso nuevo: **agregar correos a tu buzón** (`gmail.insert`). Es el que deja poner un
+     mail en la bandeja; no deja mandar. **Permitir.**
+   - En la bandeja aparece el mail "Órdenes por vencer: …". Ése es el que va a llegar cada lunes.
+3. Fijate que en **Activadores** (el reloj) siga estando `barrer`, cada hora. Si dice que falló, tocá
+   **Ejecutar** en `barrer` una vez: casi siempre es que faltaba dar un permiso nuevo.
