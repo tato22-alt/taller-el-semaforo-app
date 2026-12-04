@@ -56,7 +56,7 @@ describe('qué se anota por cada respuesta', () => {
 
 const deuda = (o: Partial<Deuda>): Deuda => ({
   idDeuda: 1, deudor: 'Juan', telefono: null, detalle: null, numeroPresupuesto: 16010, patente: 'AB123CD', vehiculo: 'Ford Ka',
-  monto: '80000.00', pagado: '0.00', saldo: '80000.00', fecha: '2026-10-01', dias: 10, pagos: 0, ultimoPago: null, sePuedeDeshacer: false, ...o,
+  monto: '80000.00', pagado: '0.00', saldo: '80000.00', fecha: '2026-10-01', dias: 10, pagos: 0, ultimoPago: null, sePuedeDeshacer: false, moneda: 'ARS', codigoPlanilla: null, ...o,
 })
 
 describe('quién debe', () => {

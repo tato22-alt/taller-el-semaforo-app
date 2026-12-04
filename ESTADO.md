@@ -8,6 +8,10 @@
 >   Revisar (notas de crédito y, cuando se aplique la M7, los avisos de pago), Órdenes (spec 010, con la
 >   factura de cada orden y su pago), Hoy (spec 011), Cobranzas (fase 3 de la spec 005), Retenciones
 >   (spec 014, paso 1) y Mandar la factura (spec 016).
+> - **Al 2026-12-04, enmienda 2027 de la spec 013 (aplicada en la base real):** deudas en pesos o en
+>   dólares (nunca sumados), los dos CUIT del taller (la SRL y Adrián, desde enero) con el mes de cada uno
+>   en La plata, el aviso de ARCA atrasado en Hoy, Importar que pregunta de qué CUIT son las compras, y las
+>   pestañas Deudas y Pagos de la planilla del robot, que suben solas (`robot/README.md`).
 > - **La plata del taller** (spec 013, hecha el 2026-11-17, sin publicar): el archivo de Recibidos de ARCA
 >   en Importar; en Hoy, la plata de cada auto que salió y quién debe; y la pantalla La plata del taller,
 >   con el mes, el IVA estimado y las compras por rubro. La migración de `semaforo-base`

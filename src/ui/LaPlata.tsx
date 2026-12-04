@@ -8,16 +8,17 @@
  * La ven sólo quienes tienen el permiso de ver la plata. Lo cuida la base, no esta pantalla. */
 
 import { useCallback, useEffect, useState } from 'react'
-import { TODAVIA_NO, leerCompras, leerComprasDelMes, leerMeses, leerProveedoresSinRubro, leerTeDeben, leerVentasDelMes, ponerRubro } from '../datos/plata'
+import { TODAVIA_NO, leerCompras, leerComprasDelMes, leerMesPorCuit, leerMeses, leerProveedoresSinRubro, leerTeDeben, leerVentasDelMes, ponerRubro } from '../datos/plata'
 import { leerLibro } from '../datos/retenciones'
-import { formatearPesos } from '../dominio/dinero'
+import { formatearEnMoneda, formatearPesos } from '../dominio/dinero'
 import { formatearFecha, hoyEnElTaller } from '../dominio/fechas'
 import {
   RUBROS, armarCompras, cambioContraElMesAnterior, cambioEnPalabras, compararImportes, esCero, esRubro, mesParaAbrir, nombreDePlanilla,
-  planillaDelMes, rubroEnPalabras, type FilaDeCompras, type MesDePlata, type Proveedor, type TeDeben,
+  planillaDelMes, rubroEnPalabras, type FilaDeCompras, type MesDePlata, type MesDeUnCuit, type Proveedor, type TeDeben,
 } from '../dominio/plata'
 import { textoDeFallo, type Fallo } from '../dominio/resultado'
 import { impuestoEnPalabras, mesEnPalabras } from '../dominio/retenciones'
+import { AvisoDeArca } from './AvisoDeArca'
 
 export function LaPlata({ vePlata }: { vePlata: boolean }) {
   const [meses, setMeses] = useState<readonly MesDePlata[] | typeof TODAVIA_NO | Fallo | null>(null)
@@ -56,6 +57,7 @@ export function LaPlata({ vePlata }: { vePlata: boolean }) {
   return (
     <div className="plata">
       <h2>La plata del taller</h2>
+      <AvisoDeArca />
       <TeDebenHoy />
       {meses.length === 0 && <p className="apagado">Todavía no hay nada para mostrar: falta importar las facturas de ARCA.</p>}
       {meses.length > 0 && (
@@ -70,6 +72,7 @@ export function LaPlata({ vePlata }: { vePlata: boolean }) {
       )}
       {mes !== undefined && <ElMes mes={mes} />}
       {mes !== undefined && <Iva mes={mes} />}
+      {mes !== undefined && <PorCuit key={mes.mes} mes={mes} />}
       {mes !== undefined && <Compras key={`${mes.mes}-${vuelta}`} mes={mes} />}
       <SinRubro alCambiar={() => setVuelta((v) => v + 1)} />
       {mes !== undefined && <Planilla key={mes.mes} mes={mes} />}
@@ -81,7 +84,8 @@ export function LaPlata({ vePlata }: { vePlata: boolean }) {
 function TeDebenHoy() {
   const [deben, setDeben] = useState<readonly TeDeben[] | null>(null)
   useEffect(() => {
-    void leerTeDeben().then((r) => setDeben(r.ok ? r.dato : []))
+    // Una fila sin deudas (los particulares en dólares, si nadie debe dólares) no se muestra.
+    void leerTeDeben().then((r) => setDeben(r.ok ? r.dato.filter((d) => d.quien === 'companias' || d.cuantas > 0) : []))
   }, [])
   if (deben === null || deben.length === 0) return null
   return (
@@ -91,13 +95,13 @@ function TeDebenHoy() {
         {deben.map((d) => (
           <li key={d.quien}>
             <span>
-              {d.quien === 'companias' ? 'Las compañías' : 'Los particulares'}
+              {d.quien === 'companias' ? 'Las compañías' : d.quien === 'particulares' ? 'Los particulares' : 'Los particulares, en dólares'}
               <span className="apagado">
                 {' '}· {d.quien === 'companias' ? (d.cuantas === 1 ? '1 factura' : `${d.cuantas} facturas`) : (d.cuantas === 1 ? '1 persona' : `${d.cuantas} deudas`)}
                 {d.desde !== null && <>, la más vieja del {formatearFecha(d.desde)}</>}
               </span>
             </span>
-            <strong>{formatearPesos(d.monto)}</strong>
+            <strong>{formatearEnMoneda(d.monto, d.quien === 'particulares_usd' ? 'USD' : 'ARS')}</strong>
             <a href={d.quien === 'companias' ? '#/cobranzas' : '#/hoy'}>{d.quien === 'companias' ? 'Ver en Cobranzas' : 'Ver en Hoy'}</a>
           </li>
         ))}
@@ -129,6 +133,12 @@ function ElMes({ mes }: { mes: MesDePlata }) {
           <span>Cobrado de particulares <span className="apagado">· lo anotado al entregar y después</span></span>
           <strong>{formatearPesos(mes.cobradoParticulares)}</strong>
         </li>
+        {!esCero(mes.cobradoParticularesUsd) && (
+          <li className="plata-aparte">
+            <span className="apagado">Además, de deudas en dólares</span>
+            <span>{formatearEnMoneda(mes.cobradoParticularesUsd, 'USD')}</span>
+          </li>
+        )}
         <li>
           <span>Comprado <span className="apagado">· {mes.comprobantesCompras} comprobantes de ARCA, menos sus notas de crédito</span></span>
           <strong>{formatearPesos(mes.comprado)}</strong>
@@ -159,6 +169,32 @@ function Iva({ mes }: { mes: MesDePlata }) {
       <p className="apagado">
         Es una estimación, para que el vencimiento no sorprenda. No tiene en cuenta los saldos a favor de meses anteriores, las
         percepciones ni nada que no esté en la base. <strong>El número que vale es el de la declaración del contador.</strong>
+      </p>
+    </section>
+  )
+}
+
+/** El mes de cada CUIT del taller, cuando facturan o compran los dos (enmienda 2027, RF-1321). */
+function PorCuit({ mes }: { mes: MesDePlata }) {
+  const [cuits, setCuits] = useState<readonly MesDeUnCuit[]>([])
+  useEffect(() => {
+    void leerMesPorCuit(mes.mes).then((r) => setCuits(r.ok ? r.dato : []))
+  }, [mes.mes])
+  if (cuits.length === 0) return null
+  return (
+    <section className="tarjeta">
+      <h3>Cada CUIT por separado</h3>
+      {cuits.map((c) => (
+        <ul key={c.cuit} className="plata-renglones">
+          <li><strong>{c.nombre}</strong><span className="apagado">{c.cuit}</span></li>
+          <li><span>Facturado</span><span>{formatearPesos(c.facturado)}</span></li>
+          <li><span>Comprado</span><span>{formatearPesos(c.comprado)}</span></li>
+          <li><span>IVA de lo facturado menos el de las compras</span><span>{formatearPesos(c.ivaSinRetenciones)}</span></li>
+        </ul>
+      ))}
+      <p className="apagado">
+        Son dos contribuyentes: cada uno declara su IVA. Este IVA no descuenta las retenciones, que todavía no se saben separar por
+        CUIT; el del mes entero, arriba, sí.
       </p>
     </section>
   )

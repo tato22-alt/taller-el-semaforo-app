@@ -83,6 +83,9 @@ function barrer() {
   const hojas = prepararHojas()
   const remitentes = leerRemitentes(hojas.remitentes)
   if (remitentes.length === 0) throw new Error('La pestaña "remitentes" está vacía.')
+  // Primero la planilla de la plata (enmienda 2027 de la spec 013): es rápida, y lo que cargó una
+  // persona no tiene que esperar a que termine Gmail.
+  const planilla = subirLaPlanillaSinCortar(inicio)
 
   const nuevosAvisos = barrerConsulta(
     `from:(${remitentes.join(' OR ')}) after:${DESDE}`,
@@ -129,7 +132,7 @@ function barrer() {
   // Y los lunes, el resumen de las órdenes por vencer (spec 015, enmienda del 2026-12-03).
   const resumen = resumenDeLosLunesSinCortar()
   console.log(`Avisos nuevos: ${nuevosAvisos.guardados}. Envíos nuevos: ${nuevosEnvios.guardados}. ` +
-    `Mails de órdenes nuevos: ${nuevasOrdenes.guardados + paraConfirmar.guardados}. ${subidas} ${envios} ${avisos} ${calendario} ${facturas}` +
+    `Mails de órdenes nuevos: ${nuevasOrdenes.guardados + paraConfirmar.guardados}. ${planilla} ${subidas} ${envios} ${avisos} ${calendario} ${facturas}` +
     (resumen ? ` ${resumen}` : '') +
     (nuevosAvisos.cortado || nuevosEnvios.cortado || nuevasOrdenes.cortado || paraConfirmar.cortado ? ' Quedan más: la próxima corrida sigue.' : ' Al día.'))
 }

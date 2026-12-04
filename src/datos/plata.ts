@@ -5,7 +5,7 @@
  * Sólo la ve quien tiene el permiso de ver la plata. Lo cuida la base: con otro usuario, las vistas
  * de acá vuelven vacías aunque se pidan a mano (RF-1314). */
 
-import { esRubro, type Comprobante, type FilaDeCompras, type MesDePlata, type Proveedor, type Rubro, type TeDeben } from '../dominio/plata'
+import { esRubro, type ArcaAlDia, type Comprobante, type FilaDeCompras, type MesDePlata, type MesDeUnCuit, type Proveedor, type Rubro, type TeDeben } from '../dominio/plata'
 import { bien, mal, type Resultado } from '../dominio/resultado'
 import { TODAVIA_NO } from './avisos'
 import { obtenerCliente, type ClienteBase } from './cliente-supabase'
@@ -18,8 +18,10 @@ export { TODAVIA_NO }
 type FilaMes = {
   mes: string; facturado: string; cobrado_companias: string; pagado_sin_importe: string; cobrado_particulares: string
   comprado: string; iva_ventas: string; iva_compras: string; retenciones_iva: string; retenciones: string; iva_estimado: string
-  comprobantes_ventas: number; comprobantes_compras: number
+  comprobantes_ventas: number; comprobantes_compras: number; cobrado_particulares_usd: string
 }
+type FilaMesCuit = { cuit: string; nombre: string; facturado: string; comprado: string; iva_ventas: string; iva_compras: string; iva_sin_retenciones: string }
+type FilaArca = { archivo: string; ultimo_comprobante: string | null; dias: number | null }
 type FilaCompras = {
   fila: string; rubro: string | null; cuit: string | null; proveedor: string | null
   comprado: string; comprobantes: number; mes_anterior: string; en_el_anio: string
@@ -35,7 +37,7 @@ type FilaCompra = {
 }
 
 const COLUMNAS_MES = 'mes, facturado, cobrado_companias, pagado_sin_importe, cobrado_particulares, comprado, iva_ventas, iva_compras, ' +
-  'retenciones_iva, retenciones, iva_estimado, comprobantes_ventas, comprobantes_compras'
+  'retenciones_iva, retenciones, iva_estimado, comprobantes_ventas, comprobantes_compras, cobrado_particulares_usd'
 
 /** Códigos con los que PostgREST dice que la vista no existe: la app puede estar publicada antes de
  *  que se aplique la migración, y no por eso tiene que mostrar un error. */
@@ -61,6 +63,41 @@ export async function leerMeses(base: ClienteBase | null = null): Promise<Result
     ivaEstimado: String(f.iva_estimado),
     comprobantesVentas: f.comprobantes_ventas,
     comprobantesCompras: f.comprobantes_compras,
+    cobradoParticularesUsd: String(f.cobrado_particulares_usd),
+  })))
+}
+
+/** El mes ("2026-10-01") de cada CUIT del taller, por separado (enmienda 2027). Vacío si ese mes
+ *  factura y compra uno solo: entonces no hay nada que separar. */
+export async function leerMesPorCuit(mes: string, base: ClienteBase | null = null): Promise<Resultado<readonly MesDeUnCuit[]>> {
+  const cliente = await clienteConSesion(base)
+  if (!cliente.ok) return cliente
+  const r = await cliente.dato.from('vw_plata_mes_cuit')
+    .select('cuit, nombre, facturado, comprado, iva_ventas, iva_compras, iva_sin_retenciones').eq('mes', mes).order('cuit', { ascending: false })
+  if (r.error !== null) return mal(clasificar(r.error))
+  const filas = (r.data as unknown as FilaMesCuit[]).map((f) => ({
+    cuit: f.cuit,
+    nombre: f.nombre,
+    facturado: String(f.facturado),
+    comprado: String(f.comprado),
+    ivaVentas: String(f.iva_ventas),
+    ivaCompras: String(f.iva_compras),
+    ivaSinRetenciones: String(f.iva_sin_retenciones),
+  }))
+  return bien(filas.length > 1 ? filas : [])
+}
+
+/** De qué fecha es lo último que trajo cada archivo de ARCA. Si la base todavía no tiene la vista,
+ *  no hay nada que avisar. */
+export async function leerArcaAlDia(base: ClienteBase | null = null): Promise<Resultado<readonly ArcaAlDia[]>> {
+  const cliente = await clienteConSesion(base)
+  if (!cliente.ok) return cliente
+  const r = await cliente.dato.from('vw_arca_al_dia').select('archivo, ultimo_comprobante, dias')
+  if (r.error !== null) return r.error.code !== undefined && SIN_LA_MIGRACION.has(r.error.code) ? bien([]) : mal(clasificar(r.error))
+  return bien((r.data as unknown as FilaArca[]).map((f) => ({
+    archivo: f.archivo === 'recibidos' ? 'recibidos' : 'emitidos',
+    ultimoComprobante: f.ultimo_comprobante,
+    dias: f.dias,
   })))
 }
 
@@ -92,7 +129,7 @@ export async function leerTeDeben(base: ClienteBase | null = null): Promise<Resu
   const r = await cliente.dato.from('vw_te_deben').select('quien, monto, cuantas, desde')
   if (r.error !== null) return mal(clasificar(r.error))
   return bien((r.data as unknown as FilaTeDeben[]).map((f) => ({
-    quien: f.quien === 'particulares' ? 'particulares' : 'companias',
+    quien: f.quien === 'particulares' || f.quien === 'particulares_usd' ? f.quien : 'companias',
     monto: String(f.monto),
     cuantas: f.cuantas,
     desde: f.desde,

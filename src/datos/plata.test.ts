@@ -10,7 +10,7 @@ describe('la plata del taller', () => {
     }] } })
     const r = await leerMeses(cliente)
     expect(r.ok && r.dato !== TODAVIA_NO && r.dato[0]).toMatchObject({ mes: '2026-10-01', facturado: '350900.5', ivaEstimado: '11958.00', comprobantesCompras: 5 })
-    expect(llamadas).toEqual(['select vw_plata_mes 13 columnas', '  order mes'])
+    expect(llamadas).toEqual(['select vw_plata_mes 14 columnas', '  order mes'])
   })
 
   it('si la base todavía no tiene la migración, lo dice en vez de dar error', async () => {

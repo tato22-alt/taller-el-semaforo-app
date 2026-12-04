@@ -5,16 +5,11 @@
  * que se aplica una migración en semaforo-base, y el archivo se pisa entero: lo que corrige lo
  * que el generador dice mal (los montos llegan como string) vive en `filas.ts`.
  *
- * Generado el 2026-11-03 contra la base real, con la migración de la spec 016 ya aplicada. EXCEPCIÓN,
- * hasta que se aplique la M7 de semaforo-base (20261025130000_imputacion.sql): `imputacion`,
- * `vw_revisar_candidatas` y las columnas nuevas de `vw_revisar` se sumaron a mano, con la forma del
- * generador. Todo lo demás es lo que da el generador. Apenas se aplique la M7, se regenera el archivo
- * entero y gana el generado.
- *
- * OTRA EXCEPCIÓN, hasta que se aplique la migración de la spec 013 (20261109120000_la_plata_del_taller.sql):
- * también se sumaron a mano `proveedor`, `compra`, `deuda_particular`, `cobro_particular`, la `letra` de
- * `tipo_comprobante` y las vistas `vw_plata_al_salir`, `vw_deudas_particulares`, `vw_cobros_particulares`,
- * `vw_compras`, `vw_compras_mes`, `vw_ventas`, `vw_plata_mes` y `vw_te_deben`. */
+ * Generado el 2026-12-04 contra la base real, con la enmienda 2027 de la spec 013 ya aplicada
+ * (20261204120000_plata_2027.sql). EXCEPCIÓN, hasta que se aplique la M7 de semaforo-base
+ * (20261025130000_imputacion.sql): `imputacion`, `vw_revisar_candidatas` y las columnas nuevas de
+ * `vw_revisar` se sumaron a mano, con la forma del generador. Todo lo demás es lo que da el generador.
+ * Apenas se aplique la M7, se regenera el archivo entero y gana el generado. */
 
 export type Json =
   | string
@@ -45,6 +40,7 @@ export type Database = {
           siniestro: string | null
           tipo: string
         }
+        ComputedFields: never
         Insert: {
           factura_texto?: string | null
           fecha_prometida?: string | null
@@ -92,6 +88,7 @@ export type Database = {
           subido_por: string | null
           tipo: string
         }
+        ComputedFields: never
         Insert: {
           clase: string
           id_archivo?: never
@@ -156,6 +153,7 @@ export type Database = {
           tipo: string | null
           version: number | null
         }
+        ComputedFields: never
         Insert: {
           asunto?: string
           control?: string | null
@@ -215,6 +213,7 @@ export type Database = {
           punto_venta: number | null
           siniestro: string | null
         }
+        ComputedFields: never
         Insert: {
           bruto?: number | null
           factura_texto?: string | null
@@ -260,6 +259,7 @@ export type Database = {
           lectura: number
           orden: number
         }
+        ComputedFields: never
         Insert: {
           certificado?: string | null
           concepto: string
@@ -301,6 +301,7 @@ export type Database = {
           nombre_norm: string | null
           telefono: string | null
         }
+        ComputedFields: never
         Insert: {
           creado_en?: string
           cuit?: string | null
@@ -308,7 +309,7 @@ export type Database = {
           email?: string | null
           id_cliente?: never
           nombre: string
-          nombre_norm?: string | null
+          nombre_norm?: never
           telefono?: string | null
         }
         Update: {
@@ -318,7 +319,7 @@ export type Database = {
           email?: string | null
           id_cliente?: never
           nombre?: string
-          nombre_norm?: string | null
+          nombre_norm?: never
           telefono?: string | null
         }
         Relationships: []
@@ -333,6 +334,7 @@ export type Database = {
           id_salida: number | null
           monto: number
         }
+        ComputedFields: never
         Insert: {
           creado_en?: string
           creado_por?: string | null
@@ -351,7 +353,36 @@ export type Database = {
           id_salida?: number | null
           monto?: number
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "cobro_particular_id_deuda_fkey"
+            columns: ["id_deuda"]
+            isOneToOne: false
+            referencedRelation: "deuda_particular"
+            referencedColumns: ["id_deuda"]
+          },
+          {
+            foreignKeyName: "cobro_particular_id_deuda_fkey"
+            columns: ["id_deuda"]
+            isOneToOne: false
+            referencedRelation: "vw_deudas_particulares"
+            referencedColumns: ["id_deuda"]
+          },
+          {
+            foreignKeyName: "cobro_particular_id_salida_fkey"
+            columns: ["id_salida"]
+            isOneToOne: false
+            referencedRelation: "hito_trabajo"
+            referencedColumns: ["id_hito"]
+          },
+          {
+            foreignKeyName: "cobro_particular_id_salida_fkey"
+            columns: ["id_salida"]
+            isOneToOne: false
+            referencedRelation: "vw_plata_al_salir"
+            referencedColumns: ["id_salida"]
+          },
+        ]
       }
       compania: {
         Row: {
@@ -368,6 +399,7 @@ export type Database = {
           portal_usuario: string | null
           remitentes_aviso: string[]
         }
+        ComputedFields: never
         Insert: {
           alias?: string[]
           archivo_factura?: string | null
@@ -404,6 +436,7 @@ export type Database = {
           descripcion: string
           id_requisito: number
         }
+        ComputedFields: never
         Insert: {
           cuit: string
           descripcion: string
@@ -428,6 +461,7 @@ export type Database = {
         Row: {
           creado_en: string
           cuit_emisor: string
+          cuit_receptor: string
           fecha_emision: string
           id_compra: number
           id_importacion: number
@@ -440,9 +474,11 @@ export type Database = {
           tipo_codigo: number
           total: number
         }
+        ComputedFields: never
         Insert: {
           creado_en?: string
           cuit_emisor: string
+          cuit_receptor: string
           fecha_emision: string
           id_compra?: never
           id_importacion: number
@@ -458,6 +494,7 @@ export type Database = {
         Update: {
           creado_en?: string
           cuit_emisor?: string
+          cuit_receptor?: string
           fecha_emision?: string
           id_compra?: never
           id_importacion?: number
@@ -470,7 +507,36 @@ export type Database = {
           tipo_codigo?: number
           total?: number
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "compra_cuit_emisor_fkey"
+            columns: ["cuit_emisor"]
+            isOneToOne: false
+            referencedRelation: "proveedor"
+            referencedColumns: ["cuit"]
+          },
+          {
+            foreignKeyName: "compra_cuit_receptor_fkey"
+            columns: ["cuit_receptor"]
+            isOneToOne: false
+            referencedRelation: "cuit_del_taller"
+            referencedColumns: ["cuit"]
+          },
+          {
+            foreignKeyName: "compra_id_importacion_fkey"
+            columns: ["id_importacion"]
+            isOneToOne: false
+            referencedRelation: "importacion"
+            referencedColumns: ["id_importacion"]
+          },
+          {
+            foreignKeyName: "compra_tipo_codigo_fkey"
+            columns: ["tipo_codigo"]
+            isOneToOne: false
+            referencedRelation: "tipo_comprobante"
+            referencedColumns: ["codigo"]
+          },
+        ]
       }
       comprobante: {
         Row: {
@@ -490,6 +556,7 @@ export type Database = {
           tipo_codigo: number
           total: number
         }
+        ComputedFields: never
         Insert: {
           creado_en?: string
           cuit_emisor: string
@@ -550,6 +617,7 @@ export type Database = {
           id_vinculo: number
           motivo: string
         }
+        ComputedFields: never
         Insert: {
           confirmado_en?: string
           confirmado_por?: string
@@ -603,6 +671,13 @@ export type Database = {
             referencedColumns: ["id_comprobante"]
           },
           {
+            foreignKeyName: "comprobante_vinculo_id_destino_fkey"
+            columns: ["id_destino"]
+            isOneToOne: false
+            referencedRelation: "vw_ventas"
+            referencedColumns: ["id_comprobante"]
+          },
+          {
             foreignKeyName: "comprobante_vinculo_id_origen_fkey"
             columns: ["id_origen"]
             isOneToOne: false
@@ -637,7 +712,30 @@ export type Database = {
             referencedRelation: "vw_pago_factura"
             referencedColumns: ["id_comprobante"]
           },
+          {
+            foreignKeyName: "comprobante_vinculo_id_origen_fkey"
+            columns: ["id_origen"]
+            isOneToOne: false
+            referencedRelation: "vw_ventas"
+            referencedColumns: ["id_comprobante"]
+          },
         ]
+      }
+      cuit_del_taller: {
+        Row: {
+          cuit: string
+          nombre: string
+        }
+        ComputedFields: never
+        Insert: {
+          cuit: string
+          nombre: string
+        }
+        Update: {
+          cuit?: string
+          nombre?: string
+        }
+        Relationships: []
       }
       deuda_particular: {
         Row: {
@@ -649,9 +747,11 @@ export type Database = {
           id_deuda: number
           id_salida: number | null
           id_trabajo: number | null
+          moneda: string
           monto: number
           telefono: string | null
         }
+        ComputedFields: never
         Insert: {
           creado_en?: string
           creado_por?: string | null
@@ -661,6 +761,7 @@ export type Database = {
           id_deuda?: never
           id_salida?: number | null
           id_trabajo?: number | null
+          moneda?: string
           monto: number
           telefono?: string | null
         }
@@ -673,10 +774,54 @@ export type Database = {
           id_deuda?: never
           id_salida?: number | null
           id_trabajo?: number | null
+          moneda?: string
           monto?: number
           telefono?: string | null
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "deuda_particular_id_salida_fkey"
+            columns: ["id_salida"]
+            isOneToOne: false
+            referencedRelation: "hito_trabajo"
+            referencedColumns: ["id_hito"]
+          },
+          {
+            foreignKeyName: "deuda_particular_id_salida_fkey"
+            columns: ["id_salida"]
+            isOneToOne: false
+            referencedRelation: "vw_plata_al_salir"
+            referencedColumns: ["id_salida"]
+          },
+          {
+            foreignKeyName: "deuda_particular_id_trabajo_fkey"
+            columns: ["id_trabajo"]
+            isOneToOne: false
+            referencedRelation: "trabajos"
+            referencedColumns: ["id_trabajo"]
+          },
+          {
+            foreignKeyName: "deuda_particular_id_trabajo_fkey"
+            columns: ["id_trabajo"]
+            isOneToOne: false
+            referencedRelation: "vw_autos_en_taller"
+            referencedColumns: ["id_trabajo"]
+          },
+          {
+            foreignKeyName: "deuda_particular_id_trabajo_fkey"
+            columns: ["id_trabajo"]
+            isOneToOne: false
+            referencedRelation: "vw_presupuestos"
+            referencedColumns: ["id_trabajo"]
+          },
+          {
+            foreignKeyName: "deuda_particular_id_trabajo_fkey"
+            columns: ["id_trabajo"]
+            isOneToOne: false
+            referencedRelation: "vw_presupuestos_incompletos"
+            referencedColumns: ["id_trabajo"]
+          },
+        ]
       }
       envio_factura: {
         Row: {
@@ -689,6 +834,7 @@ export type Database = {
           resultado: string
           siniestro: string | null
         }
+        ComputedFields: never
         Insert: {
           actualizado_en?: string
           enviado_en: string
@@ -745,6 +891,13 @@ export type Database = {
             referencedRelation: "vw_pago_factura"
             referencedColumns: ["id_comprobante"]
           },
+          {
+            foreignKeyName: "envio_factura_id_comprobante_fkey"
+            columns: ["id_comprobante"]
+            isOneToOne: false
+            referencedRelation: "vw_ventas"
+            referencedColumns: ["id_comprobante"]
+          },
         ]
       }
       factura_para_mandar: {
@@ -772,6 +925,7 @@ export type Database = {
           rearmar_en: string | null
           rearmar_por: string | null
         }
+        ComputedFields: never
         Insert: {
           armado_en?: string | null
           armar_igual_en?: string | null
@@ -851,6 +1005,34 @@ export type Database = {
           },
         ]
       }
+      fila_planilla: {
+        Row: {
+          codigo: string
+          corregida_en: string | null
+          huella: string
+          id_cobro: number | null
+          id_deuda: number | null
+          subida_en: string
+        }
+        ComputedFields: never
+        Insert: {
+          codigo: string
+          corregida_en?: string | null
+          huella: string
+          id_cobro?: number | null
+          id_deuda?: number | null
+          subida_en?: string
+        }
+        Update: {
+          codigo?: string
+          corregida_en?: string | null
+          huella?: string
+          id_cobro?: number | null
+          id_deuda?: number | null
+          subida_en?: string
+        }
+        Relationships: []
+      }
       hito_trabajo: {
         Row: {
           creado_en: string
@@ -861,6 +1043,7 @@ export type Database = {
           id_trabajo: number
           tipo: string
         }
+        ComputedFields: never
         Insert: {
           creado_en?: string
           creado_por?: string | null
@@ -920,6 +1103,7 @@ export type Database = {
           fuente: string
           id_importacion: number
         }
+        ComputedFields: never
         Insert: {
           archivo_hash: string
           archivo_nombre: string
@@ -1010,6 +1194,7 @@ export type Database = {
           vinculado_en: string
           vinculado_por: string | null
         }
+        ComputedFields: never
         Insert: {
           aviso_message_id?: string | null
           deshecho_en?: string | null
@@ -1085,6 +1270,13 @@ export type Database = {
             referencedColumns: ["id_comprobante"]
           },
           {
+            foreignKeyName: "orden_factura_id_comprobante_fkey"
+            columns: ["id_comprobante"]
+            isOneToOne: false
+            referencedRelation: "vw_ventas"
+            referencedColumns: ["id_comprobante"]
+          },
+          {
             foreignKeyName: "orden_factura_id_orden_fkey"
             columns: ["id_orden"]
             isOneToOne: false
@@ -1140,6 +1332,7 @@ export type Database = {
           siniestro: string | null
           vehiculo: string | null
         }
+        ComputedFields: never
         Insert: {
           a_confirmar?: boolean
           anulada_en?: string | null
@@ -1235,6 +1428,7 @@ export type Database = {
           nombre: string
           rubro: string | null
         }
+        ComputedFields: never
         Insert: {
           creado_en?: string
           cuit: string
@@ -1257,6 +1451,7 @@ export type Database = {
           id_regla: number
           nota: string | null
         }
+        ComputedFields: never
         Insert: {
           condicion: string
           cuit_destino: string
@@ -1295,6 +1490,7 @@ export type Database = {
           letra: string | null
           nombre: string
         }
+        ComputedFields: never
         Insert: {
           clase: string
           codigo: number
@@ -1317,6 +1513,7 @@ export type Database = {
           importe: number
           orden: number
         }
+        ComputedFields: never
         Insert: {
           detalle?: string | null
           id_item?: never
@@ -1384,6 +1581,7 @@ export type Database = {
           txt_telefono: string | null
           txt_vehiculo: string | null
         }
+        ComputedFields: never
         Insert: {
           creado_en?: string
           detalle_mano_obra?: string | null
@@ -1453,6 +1651,7 @@ export type Database = {
           patente: string
           patente_norm: string | null
         }
+        ComputedFields: never
         Insert: {
           chasis?: string | null
           creado_en?: string
@@ -1460,7 +1659,7 @@ export type Database = {
           id_cliente_ultimo?: number | null
           id_vehiculo?: never
           patente: string
-          patente_norm?: string | null
+          patente_norm?: never
         }
         Update: {
           chasis?: string | null
@@ -1469,7 +1668,7 @@ export type Database = {
           id_cliente_ultimo?: number | null
           id_vehiculo?: never
           patente?: string
-          patente_norm?: string | null
+          patente_norm?: never
         }
         Relationships: [
           {
@@ -1483,6 +1682,16 @@ export type Database = {
       }
     }
     Views: {
+      vw_arca_al_dia: {
+        Row: {
+          archivo: string | null
+          dias: number | null
+          ultima_importacion: string | null
+          ultimo_comprobante: string | null
+        }
+        ComputedFields: never
+        Relationships: []
+      }
       vw_arqueo_arca: {
         Row: {
           cantidad: number | null
@@ -1497,6 +1706,7 @@ export type Database = {
           total: number | null
           total_con_signo: number | null
         }
+        ComputedFields: never
         Relationships: [
           {
             foreignKeyName: "comprobante_tipo_codigo_fkey"
@@ -1531,6 +1741,7 @@ export type Database = {
           ultimo_tipo: string | null
           vehiculo: string | null
         }
+        ComputedFields: never
         Relationships: []
       }
       vw_cobranza_factura: {
@@ -1564,6 +1775,7 @@ export type Database = {
           ultimo_pago: string | null
           vence: string | null
         }
+        ComputedFields: never
         Relationships: []
       }
       vw_cobranzas: {
@@ -1595,6 +1807,7 @@ export type Database = {
           plazo_origen: string | null
           sin_evidencia: number | null
         }
+        ComputedFields: never
         Relationships: []
       }
       vw_cobros_particulares: {
@@ -1607,6 +1820,7 @@ export type Database = {
           id_salida: number | null
           id_trabajo: number | null
           mes: string | null
+          moneda: string | null
           monto: number | null
           numero_presupuesto: number | null
           patente: string | null
@@ -1614,12 +1828,43 @@ export type Database = {
           se_puede_deshacer: boolean | null
           vehiculo: string | null
         }
-        Relationships: []
+        ComputedFields: never
+        Relationships: [
+          {
+            foreignKeyName: "cobro_particular_id_deuda_fkey"
+            columns: ["id_deuda"]
+            isOneToOne: false
+            referencedRelation: "deuda_particular"
+            referencedColumns: ["id_deuda"]
+          },
+          {
+            foreignKeyName: "cobro_particular_id_deuda_fkey"
+            columns: ["id_deuda"]
+            isOneToOne: false
+            referencedRelation: "vw_deudas_particulares"
+            referencedColumns: ["id_deuda"]
+          },
+          {
+            foreignKeyName: "cobro_particular_id_salida_fkey"
+            columns: ["id_salida"]
+            isOneToOne: false
+            referencedRelation: "hito_trabajo"
+            referencedColumns: ["id_hito"]
+          },
+          {
+            foreignKeyName: "cobro_particular_id_salida_fkey"
+            columns: ["id_salida"]
+            isOneToOne: false
+            referencedRelation: "vw_plata_al_salir"
+            referencedColumns: ["id_salida"]
+          },
+        ]
       }
       vw_compras: {
         Row: {
           clase: string | null
           cuit: string | null
+          cuit_taller: string | null
           fecha_emision: string | null
           id_compra: number | null
           iva: number | null
@@ -1636,7 +1881,30 @@ export type Database = {
           tipo_codigo: number | null
           total: number | null
         }
-        Relationships: []
+        ComputedFields: never
+        Relationships: [
+          {
+            foreignKeyName: "compra_cuit_emisor_fkey"
+            columns: ["cuit"]
+            isOneToOne: false
+            referencedRelation: "proveedor"
+            referencedColumns: ["cuit"]
+          },
+          {
+            foreignKeyName: "compra_cuit_receptor_fkey"
+            columns: ["cuit_taller"]
+            isOneToOne: false
+            referencedRelation: "cuit_del_taller"
+            referencedColumns: ["cuit"]
+          },
+          {
+            foreignKeyName: "compra_tipo_codigo_fkey"
+            columns: ["tipo_codigo"]
+            isOneToOne: false
+            referencedRelation: "tipo_comprobante"
+            referencedColumns: ["codigo"]
+          },
+        ]
       }
       vw_compras_mes: {
         Row: {
@@ -1651,10 +1919,20 @@ export type Database = {
           proveedor: string | null
           rubro: string | null
         }
-        Relationships: []
+        ComputedFields: never
+        Relationships: [
+          {
+            foreignKeyName: "compra_cuit_emisor_fkey"
+            columns: ["cuit"]
+            isOneToOne: false
+            referencedRelation: "proveedor"
+            referencedColumns: ["cuit"]
+          },
+        ]
       }
       vw_deudas_particulares: {
         Row: {
+          codigo_planilla: string | null
           detalle: string | null
           deudor: string | null
           dias: number | null
@@ -1662,6 +1940,7 @@ export type Database = {
           id_deuda: number | null
           id_salida: number | null
           id_trabajo: number | null
+          moneda: string | null
           monto: number | null
           numero_presupuesto: number | null
           pagado: number | null
@@ -1673,7 +1952,23 @@ export type Database = {
           ultimo_pago: string | null
           vehiculo: string | null
         }
-        Relationships: []
+        ComputedFields: never
+        Relationships: [
+          {
+            foreignKeyName: "deuda_particular_id_salida_fkey"
+            columns: ["id_salida"]
+            isOneToOne: false
+            referencedRelation: "hito_trabajo"
+            referencedColumns: ["id_hito"]
+          },
+          {
+            foreignKeyName: "deuda_particular_id_salida_fkey"
+            columns: ["id_salida"]
+            isOneToOne: false
+            referencedRelation: "vw_plata_al_salir"
+            referencedColumns: ["id_salida"]
+          },
+        ]
       }
       vw_factura_contra_autorizado: {
         Row: {
@@ -1687,6 +1982,7 @@ export type Database = {
           ordenes_sin_monto: number | null
           punto_venta: number | null
         }
+        ComputedFields: never
         Relationships: []
       }
       vw_factura_para_mandar: {
@@ -1709,6 +2005,7 @@ export type Database = {
           para_origen: string | null
           problemas: string[] | null
         }
+        ComputedFields: never
         Relationships: []
       }
       vw_imputaciones: {
@@ -1723,6 +2020,7 @@ export type Database = {
           op: string | null
           via: string | null
         }
+        ComputedFields: never
         Relationships: []
       }
       vw_libro_retenciones: {
@@ -1741,6 +2039,7 @@ export type Database = {
           op: string | null
           siniestros: string[] | null
         }
+        ComputedFields: never
         Relationships: [
           {
             foreignKeyName: "aviso_retencion_gmail_message_id_fkey"
@@ -1767,6 +2066,7 @@ export type Database = {
           receptor_nombre: string | null
           total: number | null
         }
+        ComputedFields: never
         Relationships: []
       }
       vw_orden_factura_propuesta: {
@@ -1780,6 +2080,7 @@ export type Database = {
           punto_venta: number | null
           total: number | null
         }
+        ComputedFields: never
         Relationships: []
       }
       vw_ordenes_trabajo: {
@@ -1823,6 +2124,7 @@ export type Database = {
           vehiculo: string | null
           vence: string | null
         }
+        ComputedFields: never
         Relationships: [
           {
             foreignKeyName: "orden_trabajo_cuit_compania_fkey"
@@ -1847,6 +2149,7 @@ export type Database = {
           total: number | null
           ultimo_pago: string | null
         }
+        ComputedFields: never
         Relationships: []
       }
       vw_plata_al_salir: {
@@ -1865,12 +2168,43 @@ export type Database = {
           total_presupuesto: number | null
           vehiculo: string | null
         }
-        Relationships: []
+        ComputedFields: never
+        Relationships: [
+          {
+            foreignKeyName: "hito_trabajo_id_trabajo_fkey"
+            columns: ["id_trabajo"]
+            isOneToOne: false
+            referencedRelation: "trabajos"
+            referencedColumns: ["id_trabajo"]
+          },
+          {
+            foreignKeyName: "hito_trabajo_id_trabajo_fkey"
+            columns: ["id_trabajo"]
+            isOneToOne: false
+            referencedRelation: "vw_autos_en_taller"
+            referencedColumns: ["id_trabajo"]
+          },
+          {
+            foreignKeyName: "hito_trabajo_id_trabajo_fkey"
+            columns: ["id_trabajo"]
+            isOneToOne: false
+            referencedRelation: "vw_presupuestos"
+            referencedColumns: ["id_trabajo"]
+          },
+          {
+            foreignKeyName: "hito_trabajo_id_trabajo_fkey"
+            columns: ["id_trabajo"]
+            isOneToOne: false
+            referencedRelation: "vw_presupuestos_incompletos"
+            referencedColumns: ["id_trabajo"]
+          },
+        ]
       }
       vw_plata_mes: {
         Row: {
           cobrado_companias: number | null
           cobrado_particulares: number | null
+          cobrado_particulares_usd: number | null
           comprado: number | null
           comprobantes_compras: number | null
           comprobantes_ventas: number | null
@@ -1883,6 +2217,21 @@ export type Database = {
           retenciones: number | null
           retenciones_iva: number | null
         }
+        ComputedFields: never
+        Relationships: []
+      }
+      vw_plata_mes_cuit: {
+        Row: {
+          comprado: number | null
+          cuit: string | null
+          facturado: number | null
+          iva_compras: number | null
+          iva_sin_retenciones: number | null
+          iva_ventas: number | null
+          mes: string | null
+          nombre: string | null
+        }
+        ComputedFields: never
         Relationships: []
       }
       vw_presupuestos: {
@@ -1909,6 +2258,7 @@ export type Database = {
           txt_cliente: string | null
           txt_vehiculo: string | null
         }
+        ComputedFields: never
         Relationships: [
           {
             foreignKeyName: "trabajos_id_cliente_fkey"
@@ -1936,6 +2286,7 @@ export type Database = {
           numero_presupuesto: number | null
           origen_carga: string | null
         }
+        ComputedFields: never
         Relationships: []
       }
       vw_retenciones_mes: {
@@ -1951,6 +2302,7 @@ export type Database = {
           suss: number | null
           total: number | null
         }
+        ComputedFields: never
         Relationships: []
       }
       vw_revisar: {
@@ -1994,12 +2346,14 @@ export type Database = {
           monto: number | null
           quien: string | null
         }
+        ComputedFields: never
         Relationships: []
       }
       vw_ventas: {
         Row: {
           clase: string | null
           cuit_receptor: string | null
+          cuit_taller: string | null
           fecha_emision: string | null
           id_comprobante: number | null
           iva: number | null
@@ -2013,7 +2367,16 @@ export type Database = {
           tipo_codigo: number | null
           total: number | null
         }
-        Relationships: []
+        ComputedFields: never
+        Relationships: [
+          {
+            foreignKeyName: "comprobante_tipo_codigo_fkey"
+            columns: ["tipo_codigo"]
+            isOneToOne: false
+            referencedRelation: "tipo_comprobante"
+            referencedColumns: ["codigo"]
+          },
+        ]
       }
     }
     Functions: {
@@ -2033,16 +2396,19 @@ export type Database = {
         Args: { p_patente: string }
         Returns: boolean
       }
-      fn_hoy: { Args: never; Returns: string }
+      fn_hoy: { Args: Record<PropertyKey, never>; Returns: string }
       fn_normalizar_nombre: { Args: { p_nombre: string }; Returns: string }
       fn_normalizar_patente: { Args: { p_patente: string }; Returns: string }
       fn_ordenes_del_siniestro: {
         Args: { p_buscado: string; p_cuit: string }
         Returns: number[]
       }
-      fn_proximo_numero_presupuesto: { Args: never; Returns: number }
+      fn_proximo_numero_presupuesto: {
+        Args: Record<PropertyKey, never>
+        Returns: number
+      }
       fn_qa_001_presupuesto: {
-        Args: never
+        Args: Record<PropertyKey, never>
         Returns: {
           bloque: string
           estado: string
@@ -2052,7 +2418,10 @@ export type Database = {
           ref: string
         }[]
       }
-      fn_revincular_envios: { Args: never; Returns: number }
+      fn_revincular_envios: {
+        Args: Record<PropertyKey, never>
+        Returns: number
+      }
       fn_robot_anota_borrador: {
         Args: { p_borrador_id: string; p_hilo_id: string; p_id: number }
         Returns: undefined
@@ -2066,13 +2435,20 @@ export type Database = {
         }
         Returns: string
       }
+      fn_robot_completa_monto: {
+        Args: { p_gmail_message_id: string; p_monto: number }
+        Returns: string
+      }
       fn_robot_controla_factura: {
         Args: { p_id: number; p_leido: Json }
         Returns: Json
       }
-      fn_robot_facturas_para_mandar: { Args: never; Returns: Json }
+      fn_robot_facturas_para_mandar: {
+        Args: Record<PropertyKey, never>
+        Returns: Json
+      }
       fn_robot_fechas_calendario: {
-        Args: never
+        Args: Record<PropertyKey, never>
         Returns: {
           descripcion: string
           fecha: string
@@ -2099,6 +2475,31 @@ export type Database = {
         }
         Returns: string
       }
+      fn_robot_planilla_deuda: {
+        Args: {
+          p_codigo: string
+          p_concepto: string
+          p_deudor: string
+          p_fecha: string
+          p_huella: string
+          p_moneda: string
+          p_monto: number
+          p_patente: string
+          p_presupuesto: number
+          p_telefono: string
+        }
+        Returns: string
+      }
+      fn_robot_planilla_pago: {
+        Args: {
+          p_codigo: string
+          p_deuda: string
+          p_fecha: string
+          p_huella: string
+          p_monto: number
+        }
+        Returns: string
+      }
       fn_robot_registra_envio: {
         Args: {
           p_fecha: string
@@ -2109,9 +2510,15 @@ export type Database = {
         }
         Returns: string
       }
-      fn_robot_resumen_semanal: { Args: never; Returns: Json }
-      fn_rol: { Args: never; Returns: string }
-      fn_sincronizar_numeracion: { Args: never; Returns: number }
+      fn_robot_resumen_semanal: {
+        Args: Record<PropertyKey, never>
+        Returns: Json
+      }
+      fn_rol: { Args: Record<PropertyKey, never>; Returns: string }
+      fn_sincronizar_numeracion: {
+        Args: Record<PropertyKey, never>
+        Returns: number
+      }
       fn_texto_factura: {
         Args: {
           p_numero: number
@@ -2121,6 +2528,7 @@ export type Database = {
         }
         Returns: string
       }
+      fn_ve_plata: { Args: Record<PropertyKey, never>; Returns: boolean }
       fn_vincular_envio: {
         Args: { p_gmail_message_id: string }
         Returns: string
@@ -2129,7 +2537,7 @@ export type Database = {
         Args: { p_gmail_message_id: string }
         Returns: number
       }
-      show_limit: { Args: never; Returns: number }
+      show_limit: { Args: Record<PropertyKey, never>; Returns: number }
       show_trgm: { Args: { "": string }; Returns: string[] }
       unaccent: { Args: { "": string }; Returns: string }
     }

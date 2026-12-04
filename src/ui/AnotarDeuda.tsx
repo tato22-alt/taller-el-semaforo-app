@@ -7,6 +7,7 @@
 import { useState, type FormEvent } from 'react'
 import { buscarPorPatente, type TrabajoEncontrado } from '../datos/hitos'
 import { anotarDeuda } from '../datos/particulares'
+import { leerMoneda, type Moneda } from '../dominio/dinero'
 import { formatearFecha, hoyEnElTaller } from '../dominio/fechas'
 import { faltaParaLaDeuda, leerMonto } from '../dominio/particulares'
 import { textoDeFallo, type Fallo, type Resultado } from '../dominio/resultado'
@@ -22,6 +23,7 @@ export function AnotarDeuda({ ocupado, hacer }: Props) {
   const [deudor, setDeudor] = useState('')
   const [telefono, setTelefono] = useState('')
   const [monto, setMonto] = useState('')
+  const [moneda, setMoneda] = useState<Moneda>('ARS')
   const [fecha, setFecha] = useState(hoy)
   const [aviso, setAviso] = useState<string | null>(null)
 
@@ -42,8 +44,8 @@ export function AnotarDeuda({ ocupado, hacer }: Props) {
     const importe = leerMonto(monto)
     if (importe === null) return
     setAviso(null)
-    await hacer(() => anotarDeuda({ idTrabajo: trabajo?.idTrabajo ?? null, detalle: detalle.trim() || null, deudor, telefono: telefono.trim() || null, monto: importe, fecha }))
-    setPatente(''); setEncontrados(null); setTrabajo(null); setDetalle(''); setDeudor(''); setTelefono(''); setMonto(''); setFecha(hoy)
+    await hacer(() => anotarDeuda({ idTrabajo: trabajo?.idTrabajo ?? null, detalle: detalle.trim() || null, deudor, telefono: telefono.trim() || null, monto: importe, moneda, fecha }))
+    setPatente(''); setEncontrados(null); setTrabajo(null); setDetalle(''); setDeudor(''); setTelefono(''); setMonto(''); setMoneda('ARS'); setFecha(hoy)
   }
 
   return (
@@ -91,6 +93,13 @@ export function AnotarDeuda({ ocupado, hacer }: Props) {
       <label className="campo">
         Cuánto debe
         <input inputMode="decimal" placeholder="150.000" value={monto} onChange={(e) => setMonto(e.target.value)} disabled={ocupado} />
+      </label>
+      <label className="campo">
+        En qué moneda
+        <select value={moneda} onChange={(e) => setMoneda(leerMoneda(e.target.value))} disabled={ocupado}>
+          <option value="ARS">Pesos</option>
+          <option value="USD">Dólares</option>
+        </select>
       </label>
       <label className="campo">
         Desde cuándo

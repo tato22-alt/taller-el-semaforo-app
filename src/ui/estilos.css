@@ -377,3 +377,8 @@ details summary { cursor: pointer; color: var(--acento); margin-bottom: 0.5rem; 
 .anotar-deuda .buscar-presupuesto input { flex: 1; min-width: 0; padding: 0.4rem; border: 1px solid var(--borde); border-radius: 6px; font: inherit; background: var(--papel); color: var(--tinta); }
 .anotar-deuda .buscar-presupuesto button, .boton { padding: 0.55rem 0.9rem; border: 0; border-radius: 6px; background: var(--acento); color: #fff; font: inherit; cursor: pointer; }
 .boton:disabled { opacity: 0.6; cursor: default; }
+
+/* --- ARCA atrasado (enmienda 2027 de la spec 013) ------------------------ */
+
+.aviso-arca { border-left: 4px solid #b45309; }
+.aviso-arca p { margin: 0 0 0.25rem; }

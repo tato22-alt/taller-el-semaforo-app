@@ -47,6 +47,48 @@ export type MesDePlata = {
   readonly ivaEstimado: string
   readonly comprobantesVentas: number
   readonly comprobantesCompras: number
+  /** Lo cobrado a particulares en dólares: aparte, nunca sumado a los pesos (enmienda 2027). */
+  readonly cobradoParticularesUsd: string
+}
+
+/** El mes de uno de los CUIT del taller: la SRL o Adrián (enmienda 2027). Son dos contribuyentes. */
+export type MesDeUnCuit = {
+  readonly cuit: string
+  readonly nombre: string
+  readonly facturado: string
+  readonly comprado: string
+  readonly ivaVentas: string
+  readonly ivaCompras: string
+  /** IVA de ventas menos el de compras: las retenciones todavía no se separan por CUIT. */
+  readonly ivaSinRetenciones: string
+}
+
+/** De qué fecha es lo último que trajo cada archivo de ARCA (enmienda 2027, E4). */
+export type ArcaAlDia = {
+  readonly archivo: 'emitidos' | 'recibidos'
+  /** Nulo: nunca se importó (o, en recibidos, quien mira no ve la plata). */
+  readonly ultimoComprobante: string | null
+  readonly dias: number | null
+}
+
+/** Pasado este tiempo desde el último comprobante, falta importar ARCA. El archivo de un mes se baja
+ *  cuando el mes terminó, así que el último comprobante puede tener hasta ~40 días sin que falte nada. */
+export const DIAS_PARA_IMPORTAR_ARCA = 40
+
+/** Lo que hay que decir de ARCA, o nulo si está al día. Recibidos sin dato no se avisa: puede ser que
+ *  quien mira no vea la plata. */
+export function avisoDeArca(a: ArcaAlDia): string | null {
+  const nombre = a.archivo === 'emitidos' ? 'lo que facturaste (Emitidos)' : 'lo que te facturaron (Recibidos)'
+  if (a.ultimoComprobante === null || a.dias === null) {
+    return a.archivo === 'emitidos' ? `Nunca se importó ${nombre} de ARCA.` : null
+  }
+  if (a.dias <= DIAS_PARA_IMPORTAR_ARCA) return null
+  return `Falta importar ${nombre} de ARCA: lo último que hay es del ${fechaCorta(a.ultimoComprobante)}.`
+}
+
+function fechaCorta(fecha: string): string {
+  const [a, m, d] = fecha.split('-')
+  return `${d}/${m}/${a}`
 }
 
 /** Una fila de las compras del mes: el total, un rubro o un proveedor. */
@@ -65,7 +107,8 @@ export type Proveedor = { readonly cuit: string; readonly nombre: string; readon
 
 /** Cuánto deben hoy las compañías o los particulares. */
 export type TeDeben = {
-  readonly quien: 'companias' | 'particulares'
+  /** particulares_usd: los particulares que deben en dólares, en su propia fila (enmienda 2027). */
+  readonly quien: 'companias' | 'particulares' | 'particulares_usd'
   readonly monto: string
   readonly cuantas: number
   readonly desde: string | null

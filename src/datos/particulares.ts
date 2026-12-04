@@ -6,6 +6,7 @@
  * deshacen borrándolos. No se corrigen. La fecha va siempre desde acá (el "hoy" del taller), como
  * en los hitos. */
 
+import { leerMoneda, type Moneda } from '../dominio/dinero'
 import type { Cobro, Deuda, Salida } from '../dominio/particulares'
 import { bien, mal, type Resultado } from '../dominio/resultado'
 import { TODAVIA_NO } from './avisos'
@@ -23,16 +24,16 @@ type FilaSalida = {
 type FilaDeuda = {
   id_deuda: number; deudor: string; telefono: string | null; detalle: string | null; numero_presupuesto: number | null
   patente: string | null; vehiculo: string | null; monto: string; pagado: string; saldo: string; fecha: string; dias: number
-  pagos: number; ultimo_pago: string | null; se_puede_deshacer: boolean
+  pagos: number; ultimo_pago: string | null; se_puede_deshacer: boolean; moneda: string; codigo_planilla: string | null
 }
 type FilaCobro = {
   id_cobro: number; cuando: string; monto: string; fecha: string; quien: string | null; patente: string | null
-  vehiculo: string | null; detalle: string | null; se_puede_deshacer: boolean
+  vehiculo: string | null; detalle: string | null; se_puede_deshacer: boolean; moneda: string
 }
 
 const COLUMNAS_SALIDA = 'id_salida, id_trabajo, salio, dias, numero_presupuesto, patente, vehiculo, cliente, telefono, total_presupuesto'
-const COLUMNAS_DEUDA = 'id_deuda, deudor, telefono, detalle, numero_presupuesto, patente, vehiculo, monto, pagado, saldo, fecha, dias, pagos, ultimo_pago, se_puede_deshacer'
-const COLUMNAS_COBRO = 'id_cobro, cuando, monto, fecha, quien, patente, vehiculo, detalle, se_puede_deshacer'
+const COLUMNAS_DEUDA = 'id_deuda, deudor, telefono, detalle, numero_presupuesto, patente, vehiculo, monto, pagado, saldo, fecha, dias, pagos, ultimo_pago, se_puede_deshacer, moneda, codigo_planilla'
+const COLUMNAS_COBRO = 'id_cobro, cuando, monto, fecha, quien, patente, vehiculo, detalle, se_puede_deshacer, moneda'
 
 /** Códigos con los que PostgREST dice que la vista no existe: la app puede estar publicada antes de
  *  que se aplique la migración, y Hoy tiene que seguir andando igual. */
@@ -90,6 +91,7 @@ export async function leerPlataDeParticulares(base: ClienteBase | null = null): 
       vehiculo: f.vehiculo,
       detalle: f.detalle,
       sePuedeDeshacer: f.se_puede_deshacer,
+      moneda: leerMoneda(f.moneda),
     })),
     deudasRecientes: todas.filter((d) => d.sePuedeDeshacer),
   })
@@ -135,6 +137,7 @@ export async function anotarDeuda(
     readonly deudor: string
     readonly telefono: string | null
     readonly monto: string
+    readonly moneda: Moneda
     readonly fecha: string
   },
   base: ClienteBase | null = null,
@@ -147,6 +150,7 @@ export async function anotarDeuda(
     deudor: deuda.deudor.trim(),
     telefono: deuda.telefono,
     monto: deuda.monto as unknown as number,
+    moneda: deuda.moneda,
     fecha: deuda.fecha,
   })
   return r.error !== null ? mal(clasificar(r.error)) : bien(null)
@@ -198,6 +202,8 @@ function deuda(f: FilaDeuda): Deuda {
     pagos: f.pagos,
     ultimoPago: f.ultimo_pago,
     sePuedeDeshacer: f.se_puede_deshacer,
+    moneda: leerMoneda(f.moneda),
+    codigoPlanilla: f.codigo_planilla,
   }
 }
 

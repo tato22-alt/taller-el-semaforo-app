@@ -60,11 +60,11 @@ describe('la plata de los particulares', () => {
 
   it('una deuda de antes va con su presupuesto, o con qué auto es si no lo tiene', async () => {
     const { cliente, llamadas } = baseFalsa()
-    await anotarDeuda({ idTrabajo: 3, detalle: 'no va', deudor: 'Juan', telefono: null, monto: '40000.00', fecha: '2026-03-01' }, cliente)
-    await anotarDeuda({ idTrabajo: null, detalle: 'Gol gris', deudor: 'Ana', telefono: '2255000000', monto: '15000.00', fecha: '2026-05-05' }, cliente)
+    await anotarDeuda({ idTrabajo: 3, detalle: 'no va', deudor: 'Juan', telefono: null, monto: '40000.00', moneda: 'ARS', fecha: '2026-03-01' }, cliente)
+    await anotarDeuda({ idTrabajo: null, detalle: 'Gol gris', deudor: 'Ana', telefono: '2255000000', monto: '15000.00', moneda: 'USD', fecha: '2026-05-05' }, cliente)
     expect(llamadas).toEqual([
-      'insert deuda_particular {"id_trabajo":3,"detalle":null,"deudor":"Juan","telefono":null,"monto":"40000.00","fecha":"2026-03-01"}',
-      'insert deuda_particular {"id_trabajo":null,"detalle":"Gol gris","deudor":"Ana","telefono":"2255000000","monto":"15000.00","fecha":"2026-05-05"}',
+      'insert deuda_particular {"id_trabajo":3,"detalle":null,"deudor":"Juan","telefono":null,"monto":"40000.00","moneda":"ARS","fecha":"2026-03-01"}',
+      'insert deuda_particular {"id_trabajo":null,"detalle":"Gol gris","deudor":"Ana","telefono":"2255000000","monto":"15000.00","moneda":"USD","fecha":"2026-05-05"}',
     ])
   })
 

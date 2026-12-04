@@ -8,7 +8,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { TODAVIA_NO, anotarPago, deshacerCobro, deshacerDeuda, leerPlataDeParticulares, type PlataDeParticulares } from '../datos/particulares'
 import { leerTeDeben } from '../datos/plata'
-import { formatearPesos } from '../dominio/dinero'
+import { formatearEnMoneda, formatearPesos } from '../dominio/dinero'
 import { formatearFecha, hoyEnElTaller } from '../dominio/fechas'
 import { recordatorioDeDeuda } from '../dominio/mensajes'
 import { autoEnPalabras, desdeCuandoDebe, deudasPorCobrar, esPositivo, leerMonto, montoParaCorregir, pagaDeMas, type Deuda } from '../dominio/particulares'
@@ -21,7 +21,8 @@ type Hacer = (accion: () => Promise<Resultado<null>>) => Promise<void>
 
 type Estado = {
   readonly plata: PlataDeParticulares | typeof TODAVIA_NO | Fallo | null
-  readonly totalQueDeben: string | null
+  /** Lo que deben los particulares, en pesos y en dólares: dos totales, nunca uno. */
+  readonly totalQueDeben: { readonly pesos: string | null; readonly dolares: string | null }
   readonly fallo: Fallo | null
   readonly ocupado: boolean
   readonly hacer: Hacer
@@ -31,7 +32,7 @@ type Estado = {
  *  Hoy anota un toque: un «Salió» nuevo trae una pregunta nueva. */
 export function usarPlata(vuelta: number): Estado {
   const [plata, setPlata] = useState<Estado['plata']>(null)
-  const [totalQueDeben, setTotalQueDeben] = useState<string | null>(null)
+  const [totalQueDeben, setTotalQueDeben] = useState<Estado['totalQueDeben']>({ pesos: null, dolares: null })
   const [fallo, setFallo] = useState<Fallo | null>(null)
   const [ocupado, setOcupado] = useState(false)
 
@@ -40,7 +41,10 @@ export function usarPlata(vuelta: number): Estado {
       setPlata(r.ok ? r.dato : r.fallo)
       // El total sólo se pide si la base ya tiene la migración: si no, sería un error a la vista.
       if (r.ok && r.dato !== TODAVIA_NO) {
-        void leerTeDeben().then((t) => setTotalQueDeben(t.ok ? (t.dato.find((d) => d.quien === 'particulares')?.monto ?? null) : null))
+        void leerTeDeben().then((t) => setTotalQueDeben({
+          pesos: t.ok ? (t.dato.find((d) => d.quien === 'particulares' && d.cuantas > 0)?.monto ?? null) : null,
+          dolares: t.ok ? (t.dato.find((d) => d.quien === 'particulares_usd' && d.cuantas > 0)?.monto ?? null) : null,
+        }))
       }
     })
   }, [])
@@ -90,7 +94,8 @@ export function LoQueDeben({ estado }: { estado: Estado }) {
       <section>
         <h3>
           Te deben ({deben.length})
-          {deben.length > 0 && totalQueDeben !== null && <span className="monto-reclamar"> · {formatearPesos(totalQueDeben)}</span>}
+          {deben.length > 0 && totalQueDeben.pesos !== null && <span className="monto-reclamar"> · {formatearPesos(totalQueDeben.pesos)}</span>}
+          {deben.length > 0 && totalQueDeben.dolares !== null && <span className="monto-reclamar"> · {formatearEnMoneda(totalQueDeben.dolares, 'USD')}</span>}
         </h3>
         {deben.length === 0 && <p className="apagado">Ningún particular anotado como deudor.</p>}
         {/* La clave lleva el saldo: después de un pago parcial, la tarjeta propone el saldo nuevo. */}
@@ -104,7 +109,7 @@ export function LoQueDeben({ estado }: { estado: Estado }) {
           <p className="apagado">Lo que se anotó de la plata en los últimos siete días. Si algo está mal, se deshace y se anota de nuevo.</p>
           {plata.deudasRecientes.map((d) => (
             <p key={`d${d.idDeuda}`} className="auto-linea">
-              <span>{formatearFecha(d.fecha)}</span> <strong>{d.deudor}</strong> quedó debiendo {formatearPesos(d.monto)}
+              <span>{formatearFecha(d.fecha)}</span> <strong>{d.deudor}</strong> quedó debiendo {formatearEnMoneda(d.monto, d.moneda)}
               <span className="apagado">{autoEnPalabras(d)}</span>
               <Deshacer que={`la deuda de ${d.deudor}`} ocupado={ocupado} alConfirmar={() => void hacer(() => deshacerDeuda(d.idDeuda))} />
             </p>
@@ -112,7 +117,7 @@ export function LoQueDeben({ estado }: { estado: Estado }) {
           {plata.cobrosRecientes.map((c) => (
             <p key={`c${c.idCobro}`} className="auto-linea">
               <span>{formatearFecha(c.fecha)}</span> <strong>{c.quien ?? 'Sin nombre'}</strong>{' '}
-              {esPositivo(c.monto) ? `pagó ${formatearPesos(c.monto)}` : 'no pagó nada (de seguro)'}
+              {esPositivo(c.monto) ? `pagó ${formatearEnMoneda(c.monto, c.moneda)}` : 'no pagó nada (de seguro)'}
               <span className="apagado">{c.cuando === 'deuda' ? 'de lo que debía' : 'al retirar'} · {autoEnPalabras(c)}</span>
               <Deshacer que={`el cobro a ${c.quien ?? 'ese cliente'}`} ocupado={ocupado} alConfirmar={() => void hacer(() => deshacerCobro(c.idCobro))} />
             </p>
@@ -138,11 +143,12 @@ function TarjetaDeuda({ deuda: d, ocupado, hacer }: { deuda: Deuda; ocupado: boo
   const [fecha, setFecha] = useState(hoy)
   const [aviso, setAviso] = useState<string | null>(null)
   const auto = autoEnPalabras(d)
+  const plata = (importe: string) => formatearEnMoneda(importe, d.moneda)
 
   function pagar(): void {
     const importe = leerMonto(monto)
     if (importe === null || !esPositivo(importe)) return setAviso('Escribí cuánto pagó, así: 150.000 o 150.000,50.')
-    if (pagaDeMas(importe, d.saldo) && !window.confirm(`Es más de lo que debe (${formatearPesos(d.saldo)}). ¿Lo anoto igual?`)) return
+    if (pagaDeMas(importe, d.saldo) && !window.confirm(`Es más de lo que debe (${plata(d.saldo)}). ¿Lo anoto igual?`)) return
     setAviso(null)
     void hacer(() => anotarPago(d.idDeuda, importe, fecha))
   }
@@ -151,21 +157,23 @@ function TarjetaDeuda({ deuda: d, ocupado, hacer }: { deuda: Deuda; ocupado: boo
     <div className="tarjeta auto plata-deuda">
       <p className="auto-encabezado">
         <strong>{d.deudor}</strong>
-        <span className="monto-reclamar">{formatearPesos(d.saldo)}</span>
+        <span className="monto-reclamar">{plata(d.saldo)}</span>
         <span className="apagado">{desdeCuandoDebe(d.dias)}</span>
       </p>
       <p className="apagado">
         {auto}
         {d.numeroPresupuesto !== null && <> · N.º {d.numeroPresupuesto}</>}
-        {d.pagos > 0 && <> · debía {formatearPesos(d.monto)}, ya pagó {formatearPesos(d.pagado)}</>}
+        {d.codigoPlanilla !== null && <> · {d.codigoPlanilla} de la planilla</>}
+        {d.pagos > 0 && <> · debía {plata(d.monto)}, ya pagó {plata(d.pagado)}</>}
       </p>
       <p>
-        <a className="whatsapp" href={linkDeWhatsApp(d.telefono, recordatorioDeDeuda({ deudor: d.deudor, auto, saldo: formatearPesos(d.saldo) }))} target="_blank" rel="noreferrer">
+        <a className="whatsapp" href={linkDeWhatsApp(d.telefono, recordatorioDeDeuda({ deudor: d.deudor, auto, saldo: plata(d.saldo) }))} target="_blank" rel="noreferrer">
           Recordárselo por WhatsApp
         </a>
       </p>
       <div className="acciones">
-        <input inputMode="decimal" aria-label={`Cuánto pagó ${d.deudor}`} value={monto} onChange={(e) => setMonto(e.target.value)} disabled={ocupado} />
+        <input inputMode="decimal" aria-label={`Cuánto pagó ${d.deudor}${d.moneda === 'USD' ? ', en dólares' : ''}`} value={monto} onChange={(e) => setMonto(e.target.value)} disabled={ocupado} />
+        {d.moneda === 'USD' && <span className="apagado">dólares</span>}
         <button type="button" disabled={ocupado} onClick={pagar}>Pagó</button>
         <details className="plegado">
           <summary>{fecha === hoy ? '¿Fue otro día?' : `Fecha: ${formatearFecha(fecha)}`}</summary>

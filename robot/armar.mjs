@@ -18,6 +18,7 @@ export function armar() {
     'calendario.js',
     'mandar.js',
     'resumen.js',
+    'planilla.js',
     'barrido.js',
   ]
   const partes = fuentes.map((f) => `// ===== ${f} =====\n\n${readFileSync(join(AQUI, f), 'utf8').replace(/^\/\/ @ts-check\n/, '')}`)
