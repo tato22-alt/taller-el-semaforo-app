@@ -2109,6 +2109,7 @@ export type Database = {
         }
         Returns: string
       }
+      fn_robot_resumen_semanal: { Args: never; Returns: Json }
       fn_rol: { Args: never; Returns: string }
       fn_sincronizar_numeracion: { Args: never; Returns: number }
       fn_texto_factura: {
