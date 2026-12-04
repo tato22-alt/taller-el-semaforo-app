@@ -9,11 +9,14 @@
  * @typedef {{ id_orden: number, compania: string | null, siniestro: string | null, patente: string | null,
  *   vehiculo: string | null, vence: string, dias_para_vencer: number, monto_autorizado: number | string | null,
  *   a_confirmar: boolean }} OrdenPorVencer
+ * @typedef {{ deudor: string, moneda: string, saldo: number | string, dias: number, patente: string | null,
+ *   vehiculo: string | null, detalle: string | null }} DeudaVieja
  * @typedef {{ hoy: string, dias: number, por_vencer: OrdenPorVencer[], vencidas: number,
- *   arca_hasta: string | null, ordenes_hasta: string | null }} DatosDelResumen
+ *   arca_hasta: string | null, ordenes_hasta: string | null, deudas?: DeudaVieja[] }} DatosDelResumen
  */
 
 const LINK_ORDENES = 'https://tato22-alt.github.io/taller-el-semaforo-app/#/ordenes'
+const LINK_HOY = 'https://tato22-alt.github.io/taller-el-semaforo-app/#/hoy'
 /** Con más días que esto, el mail avisa que ARCA está atrasado (RF-1509): el archivo es mensual. */
 const DIAS_ARCA_VIEJO = 35
 /** Con más días que esto sin una orden nueva, el mail avisa que el robot puede estar parado. */
@@ -76,6 +79,18 @@ function renglonDeOrden(o) {
 }
 
 /**
+ * Un renglón por deuda de un particular (enmienda 2027 de la spec 013): quién, cuánto, de qué auto y hace
+ * cuánto. Los dólares, en dólares: no se convierten.
+ * @param {DeudaVieja} d
+ */
+function renglonDeDeuda(d) {
+  const [entero = '0', dec = '00'] = Number(d.saldo).toFixed(2).split('.')
+  const monto = `${d.moneda === 'USD' ? 'US$ ' : '$'}${entero.replace(/\B(?=(\d{3})+(?!\d))/g, '.')}${dec === '00' ? '' : ',' + dec}`
+  const auto = [d.vehiculo, d.patente].filter(Boolean).join(' ') || d.detalle || ''
+  return [`• ${d.deudor}: ${monto}`, auto, `hace ${d.dias} días`].filter((p) => p !== '').join(' · ')
+}
+
+/**
  * El asunto y el texto del mail.
  * @param {DatosDelResumen} d
  * @returns {{ asunto: string, cuerpo: string }}
@@ -110,11 +125,28 @@ function textoDelResumen(d) {
     d.vencidas > 0 ? `Además hay ${d.vencidas} órdenes ya vencidas sin factura: están en la app, en "vencidas sin factura".` : '',
     '',
     `Órdenes en la app: ${LINK_ORDENES}`,
+    ...deudasViejas(d.deudas ?? []),
     '',
     '--',
     'Lo deja el robot del taller los lunes. No se mandó a nadie: este mail está sólo en esta casilla.',
   ].filter((linea, i, todas) => !(linea === '' && todas[i - 1] === ''))
   return { asunto, cuerpo: cuerpo.join('\n') }
+}
+
+/**
+ * La parte de quién debe hace más de 30 días. Vacía si nadie.
+ * @param {DeudaVieja[]} deudas
+ */
+function deudasViejas(deudas) {
+  if (deudas.length === 0) return []
+  return [
+    '',
+    `Particulares que deben hace más de 30 días (${deudas.length}), el que más hace primero:`,
+    '',
+    ...deudas.map(renglonDeDeuda),
+    '',
+    `En Hoy está el recordatorio de WhatsApp de cada uno, ya armado: ${LINK_HOY}`,
+  ]
 }
 
 /**

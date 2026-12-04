@@ -299,9 +299,35 @@ function normalizar(titulo: string): string {
   return titulo.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/\s+/g, ' ').trim()
 }
 
-/** El CUIT de quien recibió las compras, si el archivo lo trae y no es el del taller: ese archivo es
- *  de otra persona y no se importa. Nulo: no hay nada raro, o no se puede saber. */
-export function recibidoPorOtro(filas: readonly Pick<CompraArca, 'cuitReceptor'>[], cuitDelTaller: string | null): string | null {
-  if (cuitDelTaller === null) return null
-  return filas.find((f) => f.cuitReceptor !== null && f.cuitReceptor !== cuitDelTaller)?.cuitReceptor ?? null
+/** Una compra con el CUIT del taller que la recibió, ya decidido. */
+export type CompraConReceptor = CompraArca & { readonly cuitReceptor: string }
+
+export type ReceptoresDeLasCompras =
+  | { readonly ok: true; readonly filas: readonly CompraConReceptor[] }
+  | { readonly ok: false; readonly falta: 'elegir' }
+  | { readonly ok: false; readonly falta: 'otro'; readonly cuit: string }
+
+/** A qué CUIT del taller fue cada compra (enmienda 2027 de la spec 013: el taller factura con dos).
+ *  Si el archivo trae el receptor, vale ése, y tiene que ser uno del taller: si no, el archivo es de
+ *  otra persona y no se importa. Si no lo trae, es el elegido; con un solo CUIT no hay nada que elegir. */
+export function receptoresDeLasCompras(
+  filas: readonly CompraArca[],
+  cuitsDelTaller: readonly string[],
+  elegido: string | null,
+): ReceptoresDeLasCompras {
+  const otro = filas.find((f) => f.cuitReceptor !== null && !cuitsDelTaller.includes(f.cuitReceptor))
+  if (otro?.cuitReceptor) return { ok: false, falta: 'otro', cuit: otro.cuitReceptor }
+  const porDefecto = elegido !== null && cuitsDelTaller.includes(elegido) ? elegido : cuitsDelTaller.length === 1 ? (cuitsDelTaller[0] ?? null) : null
+  const conReceptor: CompraConReceptor[] = []
+  for (const f of filas) {
+    const cuit = f.cuitReceptor ?? porDefecto
+    if (cuit === null) return { ok: false, falta: 'elegir' }
+    conReceptor.push({ ...f, cuitReceptor: cuit })
+  }
+  return { ok: true, filas: conReceptor }
+}
+
+/** Si hay compras sin receptor en el archivo: entonces, con dos CUIT, hay que decir de cuál es. */
+export function faltaElReceptor(filas: readonly Pick<CompraArca, 'cuitReceptor'>[]): boolean {
+  return filas.some((f) => f.cuitReceptor === null)
 }

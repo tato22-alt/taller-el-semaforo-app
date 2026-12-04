@@ -420,3 +420,24 @@ Para instalarlo, desde la compu, con la cuenta del taller, y con la migración
    - En la bandeja aparece el mail "Órdenes por vencer: …". Ése es el que va a llegar cada lunes.
 3. Fijate que en **Activadores** (el reloj) siga estando `barrer`, cada hora. Si dice que falló, tocá
    **Ejecutar** en `barrer` una vez: casi siempre es que faltaba dar un permiso nuevo.
+
+## La planilla de la plata (2026-12-04, enmienda 2027 de la spec 013)
+
+Dos pestañas nuevas en esta misma planilla, **Deudas** y **Pagos**, donde se carga quién debe y qué
+pagó. El robot las crea solo la primera vez que corre, y en cada barrido:
+
+- le pone un código a cada fila nueva (**D-1** en Deudas, **P-1** en Pagos) y la sube a la app, una vez;
+- si la fila no tiene fecha, le pone la de hoy;
+- al lado de cada fila escribe qué pasó: **✓ En la app**, o qué le falta (quién debe, el monto, la
+  moneda, de qué auto: la patente, el N.º de presupuesto o qué se le hizo);
+- si la fila cambia durante la primera semana, corrige la deuda o el pago en la app. Pasada la semana (o
+  si la deuda ya tiene pagos) queda fija, y lo dice: se cambia desde la app.
+- Lo que alguien deshizo en la app no vuelve a subir.
+
+En **Pagos**, la deuda se elige de una lista ("D-3 · Fulano · AB123CD"): un pago va siempre contra una
+deuda de la planilla, y es de su misma moneda.
+
+**Para instalarlo:** pegar el `robot.gs` nuevo en el editor (Extensiones → Apps Script) y guardar.
+No pide permisos nuevos: las pestañas son de esta misma planilla. Usa el mismo usuario del robot.
+
+El resumen de los lunes suma, desde esta versión, quién debe hace más de 30 días, en su moneda.

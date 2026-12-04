@@ -17,6 +17,7 @@ import { etiquetaDeMensaje, mensajeDe, textoDelMensaje } from '../dominio/mensaj
 import { textoDeFallo, type Fallo, type Resultado } from '../dominio/resultado'
 import { linkDeWhatsApp } from '../dominio/telefono'
 import { LoQueDeben, PreguntasDeLaPlata, usarPlata } from './PlataEnHoy'
+import { AvisoDeArca } from './AvisoDeArca'
 
 type Hacer = (accion: () => Promise<Resultado<null>>) => Promise<void>
 
@@ -55,6 +56,7 @@ export function Hoy() {
   return (
     <div className="hoy">
       <h2>Hoy</h2>
+      <AvisoDeArca />
       {fallo !== null && <p className="error">{textoDeFallo(fallo)}</p>}
       <Buscar autos={autos} ocupado={ocupado} hacer={hacer} />
       <PreguntasDeLaPlata estado={plata} />

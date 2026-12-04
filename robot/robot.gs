@@ -1999,6 +1999,213 @@ function respuestaDeLaBase(r) {
   return `${que} · vinculó ${r.vinculadas} ${r.vinculadas === 1 ? 'orden' : 'órdenes'}`
 }
 
+// ===== lectores/planilla.js =====
+
+/* La planilla de la plata (enmienda 2027 de la spec 013 de semaforo-base, RF-1323 a RF-1328): las pestañas
+ * Deudas y Pagos, donde una persona carga quién debe y qué pagó, y el robot lo sube a la base.
+ *
+ * Lo puro: qué dice cada fila, si se entiende, qué código le toca y qué se escribe al lado. No habla con
+ * Sheets ni con la base: lo hace planilla.js. La base decide si la fila es nueva, cambió o ya no se puede
+ * cambiar (fn_robot_planilla_deuda y fn_robot_planilla_pago); acá sólo se deja todo con la forma que
+ * entiende: fechas aaaa-mm-dd, importes como texto con punto decimal, y vacíos como null.
+ *
+ * Una fila que no se entiende no se adivina: no sube, y al lado dice por qué. */
+
+const ENCABEZADO_DEUDAS = ['Código', 'Fecha', 'Quién debe', 'Teléfono', 'Patente', 'N.º presupuesto', 'Qué se le hizo', 'Moneda', 'Monto', 'En la app', 'Para elegir en Pagos', 'huella']
+const ENCABEZADO_PAGOS = ['Código', 'Fecha', 'De qué deuda', 'Monto', 'En la app', 'huella']
+
+/** Las columnas, desde 0. Lo que escribe el robot: código, "en la app", la lista para Pagos y la huella. */
+const COL_DEUDA = { codigo: 0, fecha: 1, deudor: 2, telefono: 3, patente: 4, presupuesto: 5, concepto: 6, moneda: 7, monto: 8, enLaApp: 9, etiqueta: 10, huella: 11 }
+const COL_PAGO = { codigo: 0, fecha: 1, deuda: 2, monto: 3, enLaApp: 4, huella: 5 }
+
+/** Lo que el robot escribe en "Moneda" como opciones de la lista. */
+const MONEDAS_DE_LA_PLANILLA = ['Pesos', 'Dólares']
+
+/** Lo que contesta la base y quiere decir que la fila ya está como tiene que estar: no se vuelve a mandar
+ *  mientras no cambie. Lo demás (un error, "deuda_sin_subir") se reintenta en la corrida siguiente. */
+const PLANILLA_TERMINADA = ['subida', 'sin_cambios', 'corregida', 'fija', 'deshecha_en_la_app', 'presupuesto_no_existe',
+  'subido', 'corregido', 'fijo', 'deshecho_en_la_app', 'deuda_deshecha']
+
+/**
+ * @typedef {{ p_codigo: string, p_huella: string, p_fecha: string, p_deudor: string, p_telefono: string | null,
+ *   p_patente: string | null, p_presupuesto: number | null, p_concepto: string | null, p_moneda: 'ARS' | 'USD',
+ *   p_monto: string }} DeudaParaLaBase
+ * @typedef {{ p_codigo: string, p_huella: string, p_deuda: string, p_fecha: string, p_monto: string }} PagoParaLaBase
+ * @typedef {{ ok: true, datos: DeudaParaLaBase } | { ok: false, motivo: string }} LecturaDeDeuda
+ * @typedef {{ ok: true, datos: PagoParaLaBase } | { ok: false, motivo: string }} LecturaDePago
+ */
+
+/** @param {unknown} v */
+function textoDeCelda(v) {
+  return v === null || v === undefined ? '' : String(v).trim()
+}
+
+/**
+ * ¿La persona no escribió nada en esta fila? Lo que escribe el robot no cuenta.
+ * @param {readonly unknown[]} fila
+ * @param {readonly number[]} columnasDelRobot
+ */
+function filaVacia(fila, columnasDelRobot) {
+  return fila.every((v, i) => columnasDelRobot.includes(i) || textoDeCelda(v) === '')
+}
+
+/**
+ * Una fecha de la planilla → "aaaa-mm-dd". Sheets entrega un Date si la celda es fecha; si es texto, se
+ * acepta "dd/mm/aaaa" (o "d/m/aa"). Vacía: hoy. Nulo: no se entiende.
+ * @param {unknown} v
+ * @param {string} hoy "2026-12-04"
+ * @returns {string | null}
+ */
+function fechaDeLaPlanilla(v, hoy) {
+  if (v instanceof Date || (typeof v === 'object' && v !== null && typeof /** @type {Date} */ (v).getFullYear === 'function')) {
+    const d = /** @type {Date} */ (v)
+    if (isNaN(d.getTime())) return null
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+  }
+  const t = textoDeCelda(v)
+  if (t === '') return hoy
+  if (/^\d{4}-\d{2}-\d{2}$/.test(t)) return t
+  const m = /^(\d{1,2})\/(\d{1,2})\/(\d{2}|\d{4})$/.exec(t)
+  if (!m) return null
+  const [, d = '', mes = '', a = ''] = m
+  const anio = a.length === 2 ? `20${a}` : a
+  const fecha = `${anio}-${mes.padStart(2, '0')}-${d.padStart(2, '0')}`
+  const comprobada = new Date(`${fecha}T12:00:00Z`)
+  return !isNaN(comprobada.getTime()) && comprobada.getUTCDate() === Number(d) ? fecha : null
+}
+
+/**
+ * Un monto de la planilla → "150000.50". Sheets entrega un número si la celda es número; si es texto, los
+ * puntos son de miles y la coma es decimal, como se escribe acá ("150.000", "1.500,50", "$ 800").
+ * Nulo: no se entiende, o no es mayor que cero.
+ * @param {unknown} v
+ * @returns {string | null}
+ */
+function montoDeLaPlanilla(v) {
+  if (typeof v === 'number') return isFinite(v) && v > 0 ? v.toFixed(2) : null
+  const limpio = textoDeCelda(v).replace(/[$\s]|US|U\$S/gi, '')
+  const m = /^(\d{1,3}(?:\.\d{3})+|\d+)(?:,(\d{1,2}))?$/.exec(limpio)
+  if (!m) return null
+  const enteros = (m[1] ?? '').replace(/\./g, '').replace(/^0+(?=\d)/, '')
+  const monto = `${enteros}.${(m[2] ?? '').padEnd(2, '0')}`
+  return /^0+\.00$/.test(monto) ? null : monto
+}
+
+/**
+ * "Pesos", "$", "ARS" → ARS · "Dólares", "USD", "U$S", "US$" → USD. Nulo: no se entiende.
+ * @param {unknown} v
+ * @returns {'ARS' | 'USD' | null}
+ */
+function monedaDeLaPlanilla(v) {
+  const t = textoDeCelda(v).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '')
+  if (['pesos', 'peso', '$', 'ars'].includes(t)) return 'ARS'
+  if (['dolares', 'dolar', 'usd', 'u$s', 'us$', 'u$d'].includes(t)) return 'USD'
+  return null
+}
+
+/**
+ * Una fila de Deudas → lo que se le manda a fn_robot_planilla_deuda, o por qué no se puede.
+ * @param {readonly unknown[]} fila
+ * @param {string} codigo el de la fila (D-1), que ya le puso el robot
+ * @param {string} hoy
+ * @returns {LecturaDeDeuda}
+ */
+function deudaParaLaBase(fila, codigo, hoy) {
+  const deudor = textoDeCelda(fila[COL_DEUDA.deudor])
+  if (deudor === '') return { ok: false, motivo: 'Falta quién debe.' }
+  const monto = montoDeLaPlanilla(fila[COL_DEUDA.monto])
+  if (monto === null) return { ok: false, motivo: 'No se entiende el monto. Escribilo así: 150.000 o 150.000,50.' }
+  const moneda = monedaDeLaPlanilla(fila[COL_DEUDA.moneda])
+  if (moneda === null) return { ok: false, motivo: 'Falta la moneda: Pesos o Dólares.' }
+  const fecha = fechaDeLaPlanilla(fila[COL_DEUDA.fecha], hoy)
+  if (fecha === null) return { ok: false, motivo: 'No se entiende la fecha. Escribila así: 15/11/2026.' }
+  if (fecha > hoy) return { ok: false, motivo: 'La fecha es de más adelante: es desde cuándo debe.' }
+  const textoPresupuesto = textoDeCelda(fila[COL_DEUDA.presupuesto]).replace(/\./g, '')
+  const presupuesto = textoPresupuesto === '' ? null : Number(textoPresupuesto)
+  if (presupuesto !== null && (!Number.isInteger(presupuesto) || presupuesto < 16000)) {
+    return { ok: false, motivo: 'El N.º de presupuesto es el del talonario o la app, desde 16000.' }
+  }
+  const patente = textoDeCelda(fila[COL_DEUDA.patente]).toUpperCase().replace(/\s/g, '') || null
+  const concepto = textoDeCelda(fila[COL_DEUDA.concepto]) || null
+  if (presupuesto === null && patente === null && concepto === null) {
+    return { ok: false, motivo: 'Falta de qué auto es: el N.º de presupuesto, la patente o qué se le hizo.' }
+  }
+  const datos = {
+    p_codigo: codigo, p_fecha: fecha, p_deudor: deudor, p_telefono: textoDeCelda(fila[COL_DEUDA.telefono]) || null,
+    p_patente: patente, p_presupuesto: presupuesto, p_concepto: concepto, p_moneda: moneda, p_monto: monto,
+  }
+  return { ok: true, datos: { ...datos, p_huella: huellaDe(datos) } }
+}
+
+/**
+ * Una fila de Pagos → lo que se le manda a fn_robot_planilla_pago, o por qué no se puede. La deuda se
+ * elige de la lista ("D-12 · Fulano"): vale lo que está antes del punto.
+ * @param {readonly unknown[]} fila
+ * @param {string} codigo
+ * @param {string} hoy
+ * @returns {LecturaDePago}
+ */
+function pagoParaLaBase(fila, codigo, hoy) {
+  const deuda = /^D-\d+\b/.exec(textoDeCelda(fila[COL_PAGO.deuda]))
+  if (!deuda) return { ok: false, motivo: 'Elegí de qué deuda es, de la lista.' }
+  const monto = montoDeLaPlanilla(fila[COL_PAGO.monto])
+  if (monto === null) return { ok: false, motivo: 'No se entiende el monto. Escribilo así: 150.000 o 150.000,50.' }
+  const fecha = fechaDeLaPlanilla(fila[COL_PAGO.fecha], hoy)
+  if (fecha === null) return { ok: false, motivo: 'No se entiende la fecha. Escribila así: 15/11/2026.' }
+  if (fecha > hoy) return { ok: false, motivo: 'La fecha es de más adelante: es el día que pagó.' }
+  const datos = { p_codigo: codigo, p_deuda: deuda[0], p_fecha: fecha, p_monto: monto }
+  return { ok: true, datos: { ...datos, p_huella: huellaDe(datos) } }
+}
+
+/**
+ * Lo que dice la fila, como texto: si cambia, la base sabe que hay que corregir. Sin el código, que no
+ * es de la persona.
+ * @param {Record<string, unknown>} datos
+ */
+function huellaDe(datos) {
+  return JSON.stringify(Object.keys(datos).filter((k) => k !== 'p_codigo').sort().map((k) => [k, datos[k]]))
+}
+
+/**
+ * El próximo código libre: D-8 si el más alto es D-7. Nunca se reusa uno, aunque se borre la fila.
+ * @param {readonly unknown[]} codigos los que ya hay en la columna
+ * @param {'D' | 'P'} letra
+ * @param {number} ultimoUsado el más alto que se dio alguna vez (lo guarda el robot)
+ */
+function proximoCodigo(codigos, letra, ultimoUsado) {
+  const usados = codigos.map((c) => new RegExp(`^${letra}-(\\d+)$`).exec(textoDeCelda(c))).filter((m) => m !== null)
+    .map((m) => Number(/** @type {RegExpExecArray} */ (m)[1]))
+  return Math.max(ultimoUsado, 0, ...usados) + 1
+}
+
+/**
+ * Lo que aparece en la lista de Pagos para elegir una deuda.
+ * @param {string} codigo
+ * @param {readonly unknown[]} fila
+ */
+function etiquetaDeDeuda(codigo, fila) {
+  const auto = textoDeCelda(fila[COL_DEUDA.patente]) || textoDeCelda(fila[COL_DEUDA.concepto])
+  return [codigo, textoDeCelda(fila[COL_DEUDA.deudor]), auto].filter((p) => p !== '').join(' · ')
+}
+
+/**
+ * Lo que contesta la base, en palabras, para la columna "En la app".
+ * @param {unknown} respuesta
+ */
+function respuestaEnLaPlanilla(respuesta) {
+  switch (respuesta) {
+    case 'subida': case 'subido': case 'sin_cambios': return '✓ En la app'
+    case 'corregida': case 'corregido': return '✓ Corregido en la app'
+    case 'fija': return 'No se cambió: pasó una semana o ya tiene pagos. Si está mal, avisá y se corrige en la app.'
+    case 'fijo': return 'No se cambió: pasó una semana. Si está mal, avisá y se corrige en la app.'
+    case 'deshecha_en_la_app': case 'deshecho_en_la_app': return 'Se deshizo en la app: no se vuelve a subir.'
+    case 'presupuesto_no_existe': return 'Ese N.º de presupuesto no está en la app. Revisalo, o dejalo vacío y poné la patente.'
+    case 'deuda_sin_subir': return 'Esperando: la deuda todavía no subió.'
+    case 'deuda_deshecha': return 'Esa deuda se deshizo en la app: este pago no sube.'
+    default: return `No subió: ${String(respuesta).slice(0, 200)}. Se vuelve a intentar en la próxima corrida.`
+  }
+}
+
 // ===== lectores/provincia.js =====
 
 /* Provincia Seguros · el detalle está en el PDF de la orden de pago. Escrito el 2026-10-23: sus órdenes
@@ -2134,11 +2341,14 @@ function aImporteConComa(texto) {
  * @typedef {{ id_orden: number, compania: string | null, siniestro: string | null, patente: string | null,
  *   vehiculo: string | null, vence: string, dias_para_vencer: number, monto_autorizado: number | string | null,
  *   a_confirmar: boolean }} OrdenPorVencer
+ * @typedef {{ deudor: string, moneda: string, saldo: number | string, dias: number, patente: string | null,
+ *   vehiculo: string | null, detalle: string | null }} DeudaVieja
  * @typedef {{ hoy: string, dias: number, por_vencer: OrdenPorVencer[], vencidas: number,
- *   arca_hasta: string | null, ordenes_hasta: string | null }} DatosDelResumen
+ *   arca_hasta: string | null, ordenes_hasta: string | null, deudas?: DeudaVieja[] }} DatosDelResumen
  */
 
 const LINK_ORDENES = 'https://tato22-alt.github.io/taller-el-semaforo-app/#/ordenes'
+const LINK_HOY = 'https://tato22-alt.github.io/taller-el-semaforo-app/#/hoy'
 /** Con más días que esto, el mail avisa que ARCA está atrasado (RF-1509): el archivo es mensual. */
 const DIAS_ARCA_VIEJO = 35
 /** Con más días que esto sin una orden nueva, el mail avisa que el robot puede estar parado. */
@@ -2201,6 +2411,18 @@ function renglonDeOrden(o) {
 }
 
 /**
+ * Un renglón por deuda de un particular (enmienda 2027 de la spec 013): quién, cuánto, de qué auto y hace
+ * cuánto. Los dólares, en dólares: no se convierten.
+ * @param {DeudaVieja} d
+ */
+function renglonDeDeuda(d) {
+  const [entero = '0', dec = '00'] = Number(d.saldo).toFixed(2).split('.')
+  const monto = `${d.moneda === 'USD' ? 'US$ ' : '$'}${entero.replace(/\B(?=(\d{3})+(?!\d))/g, '.')}${dec === '00' ? '' : ',' + dec}`
+  const auto = [d.vehiculo, d.patente].filter(Boolean).join(' ') || d.detalle || ''
+  return [`• ${d.deudor}: ${monto}`, auto, `hace ${d.dias} días`].filter((p) => p !== '').join(' · ')
+}
+
+/**
  * El asunto y el texto del mail.
  * @param {DatosDelResumen} d
  * @returns {{ asunto: string, cuerpo: string }}
@@ -2235,11 +2457,28 @@ function textoDelResumen(d) {
     d.vencidas > 0 ? `Además hay ${d.vencidas} órdenes ya vencidas sin factura: están en la app, en "vencidas sin factura".` : '',
     '',
     `Órdenes en la app: ${LINK_ORDENES}`,
+    ...deudasViejas(d.deudas ?? []),
     '',
     '--',
     'Lo deja el robot del taller los lunes. No se mandó a nadie: este mail está sólo en esta casilla.',
   ].filter((linea, i, todas) => !(linea === '' && todas[i - 1] === ''))
   return { asunto, cuerpo: cuerpo.join('\n') }
+}
+
+/**
+ * La parte de quién debe hace más de 30 días. Vacía si nadie.
+ * @param {DeudaVieja[]} deudas
+ */
+function deudasViejas(deudas) {
+  if (deudas.length === 0) return []
+  return [
+    '',
+    `Particulares que deben hace más de 30 días (${deudas.length}), el que más hace primero:`,
+    '',
+    ...deudas.map(renglonDeDeuda),
+    '',
+    `En Hoy está el recordatorio de WhatsApp de cada uno, ya armado: ${LINK_HOY}`,
+  ]
 }
 
 /**
@@ -3005,6 +3244,141 @@ function resumenDeLosLunesSinCortar() {
   }
 }
 
+// ===== planilla.js =====
+
+/* La planilla de la plata (enmienda 2027 de la spec 013 de semaforo-base, RF-1323 a RF-1328).
+ *
+ * Dos pestañas en este mismo libro, Deudas y Pagos, donde una persona carga quién debe y qué pagó. En
+ * cada barrido, el robot le pone un código a cada fila nueva (D-1, P-1) y la sube a la base, una vez.
+ * Si la fila cambia, la vuelve a mandar y la base decide si todavía se puede corregir. Al lado de cada
+ * fila escribe qué pasó. Qué dice una fila y si se entiende lo decide lectores/planilla.js, con tests.
+ *
+ * Usa el mismo usuario del robot y sólo llama a fn_robot_planilla_deuda y fn_robot_planilla_pago: no lee
+ * ninguna deuda de la base. Sin permisos nuevos: las pestañas son de este libro (spreadsheets.currentonly). */
+
+/** El código más alto que se dio, para no reusar uno aunque alguien borre la fila. */
+const PROPIEDAD_ULTIMO_CODIGO = { D: 'PLANILLA_ULTIMA_DEUDA', P: 'PLANILLA_ULTIMO_PAGO' }
+
+/**
+ * Sube las deudas y después los pagos (un pago necesita que su deuda ya esté). La llama barrer().
+ * @param {number} inicio cuándo arrancó la corrida
+ * @returns {string} una línea para el registro
+ */
+function subirLaPlanilla(inicio = Date.now()) {
+  const libro = SpreadsheetApp.getActive()
+  const deudas = prepararPestania(libro, 'Deudas', ENCABEZADO_DEUDAS)
+  const pagos = prepararPestania(libro, 'Pagos', ENCABEZADO_PAGOS)
+  prepararListas(deudas, pagos)
+  if (!hayPropiedadesDelRobot()) return 'Planilla sin subir: faltan las propiedades del robot.'
+
+  const hoy = Utilities.formatDate(new Date(), ZONA, 'yyyy-MM-dd')
+  let sesion = null
+  const entrar = () => {
+    if (sesion === null) sesion = entrarALaBase()
+    return sesion
+  }
+  const d = subirPestania(deudas, 'D', COL_DEUDA, deudaParaLaBase, 'fn_robot_planilla_deuda', hoy, entrar, inicio)
+  ponerEtiquetas(deudas)
+  const p = subirPestania(pagos, 'P', COL_PAGO, pagoParaLaBase, 'fn_robot_planilla_pago', hoy, entrar, inicio)
+  return `Planilla: ${d} deudas y ${p} pagos subidos o corregidos.`
+}
+
+/** Lo mismo, sin dejar que un error corte el barrido: queda en el registro. */
+function subirLaPlanillaSinCortar(inicio) {
+  try {
+    return subirLaPlanilla(inicio)
+  } catch (e) {
+    return `Planilla sin subir: ${(e && e.message) || e}`
+  }
+}
+
+/**
+ * Recorre una pestaña: código a las filas nuevas, la fecha de hoy a las que no la tienen, y a la base
+ * lo que cambió desde la última vez.
+ * @returns {number} cuántas filas entraron o se corrigieron
+ */
+function subirPestania(hoja, letra, col, leer, funcion, hoy, entrar, inicio) {
+  const props = PropertiesService.getScriptProperties()
+  const filas = hoja.getDataRange().getValues().slice(1)
+  const delRobot = [col.codigo, col.enLaApp, col.huella].concat(col.etiqueta === undefined ? [] : [col.etiqueta])
+  let ultimo = Number(props.getProperty(PROPIEDAD_ULTIMO_CODIGO[letra]) || 0)
+  let hechas = 0
+
+  for (let i = 0; i < filas.length; i++) {
+    if (Date.now() - inicio > LIMITE_SUBIDA_MS) break
+    const fila = filas[i]
+    if (filaVacia(fila, delRobot)) continue
+    const n = i + 2
+    let codigo = String(fila[col.codigo] || '').trim()
+    if (!new RegExp(`^${letra}-\\d+$`).test(codigo)) {
+      ultimo = proximoCodigo(filas.map((f) => f[col.codigo]), letra, ultimo)
+      codigo = `${letra}-${ultimo}`
+      fila[col.codigo] = codigo
+      hoja.getRange(n, col.codigo + 1).setValue(codigo)
+      props.setProperty(PROPIEDAD_ULTIMO_CODIGO[letra], String(ultimo))
+    }
+    // Sin fecha es de hoy: se escribe, para que mañana la fila no parezca cambiada.
+    if (String(fila[col.fecha] || '').trim() === '') {
+      fila[col.fecha] = hoy
+      hoja.getRange(n, col.fecha + 1).setValue(hoy)
+    }
+
+    const lectura = leer(fila, codigo, hoy)
+    if (!lectura.ok) {
+      hoja.getRange(n, col.enLaApp + 1).setValue(lectura.motivo)
+      continue
+    }
+    // La huella se guarda sólo cuando la base contestó algo definitivo: si es la misma, no hay nada que mandar.
+    if (String(fila[col.huella] || '') === lectura.datos.p_huella) continue
+
+    const sesion = entrar()
+    if (typeof sesion === 'string') {
+      hoja.getRange(n, col.enLaApp + 1).setValue(`No subió: ${sesion}. Se vuelve a intentar en la próxima corrida.`)
+      continue
+    }
+    const respuesta = llamarALaBase(sesion, funcion, lectura.datos)
+    hoja.getRange(n, col.enLaApp + 1).setValue(respuestaEnLaPlanilla(respuesta))
+    if (PLANILLA_TERMINADA.includes(String(respuesta))) hoja.getRange(n, col.huella + 1).setValue(lectura.datos.p_huella)
+    if (['subida', 'subido', 'corregida', 'corregido'].includes(String(respuesta))) hechas++
+  }
+  return hechas
+}
+
+/** La columna "Para elegir en Pagos": "D-3 · Fulano · AB123CD", de donde sale la lista de Pagos. */
+function ponerEtiquetas(hoja) {
+  const filas = hoja.getDataRange().getValues().slice(1)
+  if (filas.length === 0) return
+  const etiquetas = filas.map((f) => {
+    const codigo = String(f[COL_DEUDA.codigo] || '').trim()
+    return [/^D-\d+$/.test(codigo) ? etiquetaDeDeuda(codigo, f) : '']
+  })
+  hoja.getRange(2, COL_DEUDA.etiqueta + 1, etiquetas.length, 1).setValues(etiquetas)
+}
+
+/** La pestaña, con su encabezado. Si no está, la crea al principio del libro. */
+function prepararPestania(libro, nombre, encabezado) {
+  let hoja = libro.getSheetByName(nombre)
+  if (!hoja) {
+    hoja = libro.insertSheet(nombre, 0)
+    hoja.appendRow(encabezado)
+    hoja.setFrozenRows(1)
+    hoja.getRange(1, 1, 1, encabezado.length).setFontWeight('bold')
+    // Lo que escribe el robot, en gris; la huella, escondida: es para el robot.
+    hoja.getRange('A:A').setFontColor('#71717a')
+    hoja.hideColumns(encabezado.length)
+  }
+  return hoja
+}
+
+/** Las listas para elegir: la moneda en Deudas y la deuda en Pagos. */
+function prepararListas(deudas, pagos) {
+  const moneda = SpreadsheetApp.newDataValidation().requireValueInList(MONEDAS_DE_LA_PLANILLA, true).setAllowInvalid(false).build()
+  deudas.getRange(2, COL_DEUDA.moneda + 1, deudas.getMaxRows() - 1, 1).setDataValidation(moneda)
+  const lista = deudas.getRange(2, COL_DEUDA.etiqueta + 1, deudas.getMaxRows() - 1, 1)
+  const deuda = SpreadsheetApp.newDataValidation().requireValueInRange(lista, true).setAllowInvalid(false).build()
+  pagos.getRange(2, COL_PAGO.deuda + 1, pagos.getMaxRows() - 1, 1).setDataValidation(deuda)
+}
+
 // ===== barrido.js =====
 
 /* El barrido de Gmail. Plan 005, fase 0: el corpus, sin tocar la base.
@@ -3092,6 +3466,9 @@ function barrer() {
   const hojas = prepararHojas()
   const remitentes = leerRemitentes(hojas.remitentes)
   if (remitentes.length === 0) throw new Error('La pestaña "remitentes" está vacía.')
+  // Primero la planilla de la plata (enmienda 2027 de la spec 013): es rápida, y lo que cargó una
+  // persona no tiene que esperar a que termine Gmail.
+  const planilla = subirLaPlanillaSinCortar(inicio)
 
   const nuevosAvisos = barrerConsulta(
     `from:(${remitentes.join(' OR ')}) after:${DESDE}`,
@@ -3138,7 +3515,7 @@ function barrer() {
   // Y los lunes, el resumen de las órdenes por vencer (spec 015, enmienda del 2026-12-03).
   const resumen = resumenDeLosLunesSinCortar()
   console.log(`Avisos nuevos: ${nuevosAvisos.guardados}. Envíos nuevos: ${nuevosEnvios.guardados}. ` +
-    `Mails de órdenes nuevos: ${nuevasOrdenes.guardados + paraConfirmar.guardados}. ${subidas} ${envios} ${avisos} ${calendario} ${facturas}` +
+    `Mails de órdenes nuevos: ${nuevasOrdenes.guardados + paraConfirmar.guardados}. ${planilla} ${subidas} ${envios} ${avisos} ${calendario} ${facturas}` +
     (resumen ? ` ${resumen}` : '') +
     (nuevosAvisos.cortado || nuevosEnvios.cortado || nuevasOrdenes.cortado || paraConfirmar.cortado ? ' Quedan más: la próxima corrida sigue.' : ' Al día.'))
 }

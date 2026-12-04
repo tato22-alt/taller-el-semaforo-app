@@ -1,14 +1,14 @@
 import { describe, expect, it } from 'vitest'
-import type { CompraArca } from '../dominio/arca'
+import type { CompraConReceptor } from '../dominio/arca'
 import { importarCompras, SIN_PERMISO } from './compras'
 import { baseFalsa } from './plata-falsa'
 import { sesionActual } from './sesion'
 
-const compra = (o: Partial<CompraArca> = {}): CompraArca => ({
+const compra = (o: Partial<CompraConReceptor> = {}): CompraConReceptor => ({
   renglon: 2, fechaEmision: '2025-03-10', tipoCodigo: 1, puntoVenta: 5, numero: 77, cuitEmisor: '30000000002', emisorNombre: 'Repuestos',
-  cuitReceptor: null, moneda: 'PES', tipoCambio: '1', netoGravado: '1000.00', iva: '210.00', total: '1210.00', ...o,
+  cuitReceptor: '30000000009', moneda: 'PES', tipoCambio: '1', netoGravado: '1000.00', iva: '210.00', total: '1210.00', ...o,
 })
-const entrada = (filas: readonly CompraArca[]) => ({ archivoNombre: 'recibidos.csv', archivoHash: 'a'.repeat(64), leidas: filas.length, filas })
+const entrada = (filas: readonly CompraConReceptor[]) => ({ archivoNombre: 'recibidos.csv', archivoHash: 'a'.repeat(64), leidas: filas.length, filas })
 
 describe('importar las compras', () => {
   it('guarda la importación, un proveedor por CUIT y las compras en su tabla, sin duplicar', async () => {
@@ -20,6 +20,7 @@ describe('importar las compras', () => {
     const compras = llamadas.find((l) => l.startsWith('upsert compra ')) ?? ''
     expect(compras).toContain('"total":"1210.00"')
     expect(compras).toContain('"id_importacion":9')
+    expect(compras).toContain('"cuit_receptor":"30000000009"')
     expect(compras).toContain('{"onConflict":"cuit_emisor,tipo_codigo,punto_venta,numero","ignoreDuplicates":true}')
     expect(llamadas.some((l) => l.includes('comprobante'))).toBe(false)
   })

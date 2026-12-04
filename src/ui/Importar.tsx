@@ -7,10 +7,10 @@
  * calcula acá: las cuentas las hacen el lector (dominio/arca.ts) y la base. */
 
 import { useEffect, useState } from 'react'
-import { importarCompras, SIN_PERMISO } from '../datos/compras'
+import { importarCompras, leerCuitsDelTaller, SIN_PERMISO, type CuitDelTaller } from '../datos/compras'
 import { importarComprobantes, prepararImportacion, type ParaImportar, type ResumenImportacion } from '../datos/comprobantes'
 import { revincularEnvios } from '../datos/orden-factura'
-import { claseDeArchivo, leerMisComprobantes, leerRecibidos, recibidoPorOtro, type LecturaArca, type LecturaRecibidos } from '../dominio/arca'
+import { claseDeArchivo, faltaElReceptor, leerMisComprobantes, leerRecibidos, receptoresDeLasCompras, type LecturaArca, type LecturaRecibidos } from '../dominio/arca'
 import { cuitValido, normalizarCuit } from '../dominio/cuit'
 import { huellaSha256 } from '../dominio/huella'
 import { textoDeFallo, type Fallo } from '../dominio/resultado'
@@ -33,23 +33,26 @@ export function Importar({ vePlata }: { vePlata: boolean }) {
   const [paso, setPaso] = useState<Paso>({ fase: 'eligiendo' })
   const [vinculadas, setVinculadas] = useState<number | null>(null)
   const [fallo, setFallo] = useState<Fallo | null>(null)
+  const [cuitsDelTaller, setCuitsDelTaller] = useState<readonly CuitDelTaller[]>([])
+  const [receptor, setReceptor] = useState<string | null>(null)
 
   useEffect(() => {
     void prepararImportacion().then((r) => {
       setPreparacion(r.ok ? r.dato : r.fallo)
       if (r.ok && r.dato.ultimoEmisor !== null) setCuit(r.dato.ultimoEmisor)
     })
+    void leerCuitsDelTaller().then((r) => setCuitsDelTaller(r.ok ? r.dato : []))
   }, [])
 
   if (preparacion === null) return <p className="apagado">Preparando…</p>
   if ('tipo' in preparacion) return <p className="error tarjeta">{textoDeFallo(preparacion)}</p>
   const tipos = preparacion.tiposConocidos
-  const cuitDelTaller = preparacion.ultimoEmisor
 
   async function alElegir(lista: FileList | null): Promise<void> {
     const elegido = lista?.[0]
     setPaso({ fase: 'eligiendo' })
     setFallo(null)
+    setReceptor(null)
     if (!elegido) return setArchivo(null)
     const bytes = await elegido.arrayBuffer()
     const texto = new TextDecoder('utf-8').decode(bytes)
@@ -73,8 +76,10 @@ export function Importar({ vePlata }: { vePlata: boolean }) {
       // importación igual quedó hecha: se reintenta con el próximo CSV o el robot.
       if (r.ok) void revincularEnvios().then((v) => setVinculadas(v.ok ? v.dato : null))
     } else {
+      const conReceptor = receptoresDeLasCompras(archivo.lectura.filas, cuits, receptor)
+      if (!conReceptor.ok) return
       setPaso({ fase: 'importando' })
-      r = await importarCompras({ ...comun, filas: archivo.lectura.filas })
+      r = await importarCompras({ ...comun, filas: conReceptor.filas })
     }
     if (r.ok) setPaso({ fase: 'importado', resumen: r.dato })
     else {
@@ -86,9 +91,18 @@ export function Importar({ vePlata }: { vePlata: boolean }) {
   const lectura = archivo !== null && archivo.clase !== null ? archivo.lectura : null
   const deCompras = archivo?.clase === 'recibidos'
   const cuitBien = cuitValido(cuit)
-  // Lo que frena un archivo de compras: no tener el permiso, o que sea de otro CUIT.
-  const deOtro = archivo?.clase === 'recibidos' && archivo.lectura.ok ? recibidoPorOtro(archivo.lectura.filas, cuitDelTaller) : null
-  const freno = !deCompras ? null : !vePlata ? SIN_PERMISO : deOtro !== null ? `Este archivo es de otro CUIT (${deOtro}): no es del taller, y no se importa.` : null
+  // Lo que frena un archivo de compras: no tener el permiso, que sea de otro CUIT, o no saber a cuál
+  // de los dos CUIT del taller fue.
+  const cuits = cuitsDelTaller.map((c) => c.cuit)
+  const filasDeCompras = archivo?.clase === 'recibidos' && archivo.lectura.ok ? archivo.lectura.filas : null
+  const receptores = filasDeCompras === null ? null : receptoresDeLasCompras(filasDeCompras, cuits, receptor)
+  const hayQueElegir = filasDeCompras !== null && cuits.length > 1 && faltaElReceptor(filasDeCompras)
+  const freno = !deCompras || receptores === null ? null
+    : !vePlata ? SIN_PERMISO
+    : cuits.length === 0 ? 'No se pudieron leer los CUIT del taller: probá de nuevo en un rato.'
+    : !receptores.ok && receptores.falta === 'otro' ? `Este archivo es de otro CUIT (${receptores.cuit}): no es del taller, y no se importa.`
+    : !receptores.ok ? 'Elegí de qué CUIT son estas compras.'
+    : null
   const sePuede = lectura !== null && lectura.ok && lectura.filas.length > 0 && (deCompras ? freno === null : cuitBien) && paso.fase === 'eligiendo'
   const proveedores = archivo?.clase === 'recibidos' && archivo.lectura.ok ? new Set(archivo.lectura.filas.map((f) => f.cuitEmisor)).size : 0
 
@@ -127,6 +141,16 @@ export function Importar({ vePlata }: { vePlata: boolean }) {
             {deCompras && <>, de <strong>{proveedores}</strong> proveedor{proveedores === 1 ? '' : 'es'}</>}
             {lectura.errores.length > 0 && <>, <strong>{lectura.errores.length}</strong> con problemas que no se van a importar</>}.
           </p>
+          {hayQueElegir && (
+            <fieldset className="campo">
+              <legend>¿A nombre de quién son estas compras?</legend>
+              {cuitsDelTaller.map((c) => (
+                <label key={c.cuit}>
+                  <input type="radio" name="receptor" checked={receptor === c.cuit} onChange={() => setReceptor(c.cuit)} /> {c.nombre} ({c.cuit})
+                </label>
+              ))}
+            </fieldset>
+          )}
           {freno !== null && <p className="error">{freno}</p>}
           <button type="button" disabled={!sePuede} onClick={() => void alImportar()}>
             {paso.fase === 'importando' ? 'Importando…' : 'Importar'}

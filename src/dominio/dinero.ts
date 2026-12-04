@@ -15,6 +15,20 @@ export function formatearPesos(importe: string | number | null | undefined): str
 
 export const SIN_DATO = '—'
 
+/** Las dos monedas en que se deben las cosas en el taller (enmienda 2027 de la spec 013). */
+export type Moneda = 'ARS' | 'USD'
+
+/** "800.00" en dólares → "US$ 800" · en pesos → "$800". Nunca se convierte una en otra. */
+export function formatearEnMoneda(importe: string | number | null | undefined, moneda: Moneda): string {
+  if (moneda === 'ARS') return formatearPesos(importe)
+  const agrupado = formatearNumero(importe)
+  return agrupado === SIN_DATO ? SIN_DATO : 'US$ ' + agrupado
+}
+
+export function leerMoneda(texto: string | null | undefined): Moneda {
+  return texto === 'USD' ? 'USD' : 'ARS'
+}
+
 /** Igual que formatearPesos pero sin el signo, para cuando la columna ya dice "monto". */
 export function formatearNumero(importe: string | number | null | undefined): string {
   if (importe === null || importe === undefined) return SIN_DATO

@@ -5,6 +5,7 @@
  * decide qué se le pregunta a quien entrega el auto, cómo se lee un monto escrito a mano y qué se
  * dice de cada deuda. Los importes van como texto; se comparan en centavos enteros, nunca con float. */
 
+
 /** Un auto que salió y todavía no tiene anotado qué pasó con la plata. */
 export type Salida = {
   readonly idSalida: number
@@ -38,6 +39,10 @@ export type Deuda = {
   readonly pagos: number
   readonly ultimoPago: string | null
   readonly sePuedeDeshacer: boolean
+  /** Monto, pagado y saldo están en esta moneda (enmienda 2027). */
+  readonly moneda: 'ARS' | 'USD'
+  /** D-1, D-2…: vino de la planilla. Nulo: se anotó en la app. */
+  readonly codigoPlanilla: string | null
 }
 
 /** Un cobro anotado. */
@@ -51,6 +56,8 @@ export type Cobro = {
   readonly vehiculo: string | null
   readonly detalle: string | null
   readonly sePuedeDeshacer: boolean
+  /** La de su deuda; al entregar el auto, pesos. */
+  readonly moneda: 'ARS' | 'USD'
 }
 
 /** Las cuatro respuestas de un toque a "¿qué pasó con la plata?" (RF-1305). */

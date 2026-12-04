@@ -145,7 +145,7 @@ describe('aDecimal', () => {
 
 /* El archivo de Recibidos (spec 013 de semaforo-base). Mismos títulos, con el emisor en vez del
  * receptor. Datos inventados. */
-import { claseDeArchivo, leerRecibidos, recibidoPorOtro } from './arca'
+import { claseDeArchivo, faltaElReceptor, leerRecibidos, receptoresDeLasCompras } from './arca'
 
 const TITULOS_RECIBIDOS = TITULOS
   .replace('"Tipo Doc. Receptor";"Nro. Doc. Receptor";"Denominación Receptor"', '"Tipo Doc. Emisor";"Nro. Doc. Emisor";"Denominación Emisor";"Nro. Doc. Receptor"')
@@ -194,10 +194,20 @@ describe('el archivo de Recibidos', () => {
     expect(leerMisComprobantes([TITULOS_RECIBIDOS, compra()].join('\n'), TIPOS).ok).toBe(false)
   })
 
-  it('avisa si las compras son de otro CUIT que el del taller', () => {
+  it('avisa si las compras son de otro CUIT que los del taller', () => {
     const r = recibidos(compra(), compra({ receptor: '20111111112', nro: '80' }))
-    expect(r.ok && recibidoPorOtro(r.filas, '30000000009')).toBe('20111111112')
-    expect(r.ok && recibidoPorOtro(r.filas.slice(0, 1), '30000000009')).toBeNull()
-    expect(r.ok && recibidoPorOtro(r.filas, null)).toBeNull()
+    expect(r.ok && receptoresDeLasCompras(r.filas, ['30000000009', '20000000003'], null)).toEqual({ ok: false, falta: 'otro', cuit: '20111111112' })
+    const una = r.ok ? r.filas.slice(0, 1) : []
+    expect(receptoresDeLasCompras(una, ['30000000009', '20000000003'], null)).toMatchObject({ ok: true, filas: [{ cuitReceptor: '30000000009' }] })
+  })
+
+  it('sin receptor en el archivo: con un CUIT es ése; con dos, hay que elegir', () => {
+    const r = recibidos(compra({ receptor: '' }))
+    const filas = r.ok ? r.filas : []
+    expect(faltaElReceptor(filas)).toBe(true)
+    expect(receptoresDeLasCompras(filas, ['30000000009'], null)).toMatchObject({ ok: true, filas: [{ cuitReceptor: '30000000009' }] })
+    expect(receptoresDeLasCompras(filas, ['30000000009', '20000000003'], null)).toEqual({ ok: false, falta: 'elegir' })
+    expect(receptoresDeLasCompras(filas, ['30000000009', '20000000003'], '20000000003')).toMatchObject({ ok: true, filas: [{ cuitReceptor: '20000000003' }] })
+    expect(receptoresDeLasCompras(filas, ['30000000009', '20000000003'], '99999999999')).toEqual({ ok: false, falta: 'elegir' })
   })
 })

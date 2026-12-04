@@ -11,7 +11,7 @@
  * Sólo importa quien ve la plata: lo cuida la base. Acá se pregunta antes, para decirlo con palabras
  * en vez de dejar que la base lo rechace. */
 
-import type { CompraArca } from '../dominio/arca'
+import type { CompraConReceptor } from '../dominio/arca'
 import { bien, mal, type Resultado } from '../dominio/resultado'
 import { obtenerCliente, type ClienteBase } from './cliente-supabase'
 import type { ResumenImportacion } from './comprobantes'
@@ -41,7 +41,7 @@ export async function importarCompras(
     readonly archivoNombre: string
     readonly archivoHash: string
     readonly leidas: number
-    readonly filas: readonly CompraArca[]
+    readonly filas: readonly CompraConReceptor[]
   },
   base: ClienteBase | null = null,
 ): Promise<Resultado<ResumenImportacion>> {
@@ -79,6 +79,7 @@ export async function importarCompras(
 
   const filas: CompraParaBase[] = entrada.filas.map((f) => ({
     cuit_emisor: f.cuitEmisor,
+    cuit_receptor: f.cuitReceptor,
     tipo_codigo: f.tipoCodigo,
     punto_venta: f.puntoVenta,
     numero: f.numero,
@@ -101,4 +102,16 @@ export async function importarCompras(
 
   const nuevas = conteo.count ?? 0
   return bien({ idImportacion, nuevas, yaEstaban: filas.length - nuevas })
+}
+
+/** Un CUIT con el que factura el taller (enmienda 2027 de la spec 013). */
+export type CuitDelTaller = { readonly cuit: string; readonly nombre: string }
+
+/** Los CUIT del taller, para saber a cuál fue cada compra. Los carga la base, no la app. */
+export async function leerCuitsDelTaller(base: ClienteBase | null = null): Promise<Resultado<readonly CuitDelTaller[]>> {
+  const resuelto = base === null ? obtenerCliente() : bien(base)
+  if (!resuelto.ok) return resuelto
+  const r = await resuelto.dato.from('cuit_del_taller').select('cuit, nombre').order('cuit')
+  if (r.error !== null) return mal(clasificar(r.error))
+  return bien((r.data ?? []).map((f) => ({ cuit: f.cuit, nombre: f.nombre })))
 }
