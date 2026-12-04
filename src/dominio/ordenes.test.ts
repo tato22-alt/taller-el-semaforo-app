@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
-  agruparOrdenes, enlaceAlMail, estadoDeOrden, pagoDeOrden, pagoEnPalabras, siniestroEnPalabras, siniestroTipeado, situacionEnPalabras,
+  agruparOrdenes, enlaceAlMail, ordenesQueFaltan, urgenciaDeOrden, estadoDeOrden, pagoDeOrden, pagoEnPalabras, siniestroEnPalabras, siniestroTipeado, situacionEnPalabras,
   vencimientoEnPalabras, type Orden, type PagoDeLaFactura,
 } from './ordenes'
 
@@ -196,5 +196,34 @@ describe('el pago de una orden facturada (fase 2)', () => {
 describe('el mail de la orden', () => {
   it('arma el enlace a Gmail con el id del mail', () => {
     expect(enlaceAlMail('19ab0000cd')).toBe('https://mail.google.com/mail/u/0/#all/19ab0000cd')
+  })
+})
+
+describe('las órdenes que faltan facturar (RF-1015)', () => {
+  it('roja en 7 días o menos, naranja hasta 30, amarilla hasta 60', () => {
+    expect(urgenciaDeOrden(orden({ diasParaVencer: 0 }))).toBe('roja')
+    expect(urgenciaDeOrden(orden({ diasParaVencer: 7 }))).toBe('roja')
+    expect(urgenciaDeOrden(orden({ diasParaVencer: 8 }))).toBe('naranja')
+    expect(urgenciaDeOrden(orden({ diasParaVencer: 30 }))).toBe('naranja')
+    expect(urgenciaDeOrden(orden({ diasParaVencer: 31 }))).toBe('amarilla')
+    expect(urgenciaDeOrden(orden({ diasParaVencer: 60 }))).toBe('amarilla')
+    expect(urgenciaDeOrden(orden({ diasParaVencer: 61 }))).toBeNull()
+  })
+
+  it('una facturada, anulada, cerrada o vencida no tiene urgencia; una para confirmar que vence, sí', () => {
+    expect(urgenciaDeOrden(orden({ diasParaVencer: 3, facturada: true }))).toBeNull()
+    expect(urgenciaDeOrden(orden({ diasParaVencer: 3, anulada: true }))).toBeNull()
+    expect(urgenciaDeOrden(orden({ diasParaVencer: 3, cerrada: true }))).toBeNull()
+    expect(urgenciaDeOrden(orden({ diasParaVencer: -1 }))).toBeNull()
+    expect(urgenciaDeOrden(orden({ diasParaVencer: 3, aConfirmar: true }))).toBe('roja')
+  })
+
+  it('primero la que vence antes, y cuenta las ya vencidas', () => {
+    const r = ordenesQueFaltan([
+      orden({ id: 1, diasParaVencer: 40 }), orden({ id: 2, diasParaVencer: 1 }), orden({ id: 3, diasParaVencer: -10 }),
+      orden({ id: 4, diasParaVencer: -400 }), orden({ id: 5, diasParaVencer: 5, facturada: true }), orden({ id: 6, diasParaVencer: 200 }),
+    ])
+    expect(r.porVencer.map((o) => o.id)).toEqual([2, 1])
+    expect(r.vencidas).toBe(2)
   })
 })

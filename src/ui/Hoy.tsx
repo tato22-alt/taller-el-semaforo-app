@@ -4,7 +4,7 @@
  * pregunta trae el mensaje que corresponde, armado para abrir WhatsApp; lo manda la persona (R1).
  * Después, qué autos hay en el taller (RF-1102), los turnos de la semana y, plegados, los que no
  * volvieron. Desde la spec 013, además: la plata de cada auto que salió y quién quedó debiendo
- * (ui/PlataEnHoy.tsx). Un auto que todavía no tiene hitos se busca por patente. La pantalla pinta y llama: qué
+ * (ui/PlataEnHoy.tsx), y arriba, las órdenes por vencer sin factura (ui/OrdenesEnHoy.tsx). Un auto que todavía no tiene hitos se busca por patente. La pantalla pinta y llama: qué
  * pregunta, qué botón y qué texto lo decide dominio/hitos.ts y dominio/mensajes.ts. */
 
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
@@ -18,6 +18,7 @@ import { textoDeFallo, type Fallo, type Resultado } from '../dominio/resultado'
 import { linkDeWhatsApp } from '../dominio/telefono'
 import { LoQueDeben, PreguntasDeLaPlata, usarPlata } from './PlataEnHoy'
 import { AvisoDeArca } from './AvisoDeArca'
+import { OrdenesEnHoy } from './OrdenesEnHoy'
 
 type Hacer = (accion: () => Promise<Resultado<null>>) => Promise<void>
 
@@ -58,6 +59,7 @@ export function Hoy() {
       <h2>Hoy</h2>
       <AvisoDeArca />
       {fallo !== null && <p className="error">{textoDeFallo(fallo)}</p>}
+      <OrdenesEnHoy />
       <Buscar autos={autos} ocupado={ocupado} hacer={hacer} />
       <PreguntasDeLaPlata estado={plata} />
 

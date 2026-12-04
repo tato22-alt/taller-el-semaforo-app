@@ -138,6 +138,35 @@ export type EstadoOrden =
  *  2026-12-03 de la spec 015, RF-1508: los mismos días que el resumen de los lunes). */
 export const DIAS_DE_AVISO = 60
 
+/** Qué tan apurada está una orden sin factura (RF-1015 de la spec 010, enmienda del 2026-12-04): roja si vence
+ *  en 7 días o menos, naranja hasta 30, amarilla hasta DIAS_DE_AVISO. La app decide el color (principio III). */
+export type Urgencia = 'roja' | 'naranja' | 'amarilla'
+export const DIAS_URGENCIA_ROJA = 7
+export const DIAS_URGENCIA_NARANJA = 30
+
+/** La urgencia de una orden por vencer sin factura, o null si no está por vencer. Una para confirmar que
+ *  vence igual también la tiene: es la que más fácil se pierde. */
+export function urgenciaDeOrden(
+  o: Pick<Orden, 'aConfirmar' | 'descartada' | 'cerrada' | 'anulada' | 'facturada' | 'diasParaVencer'>,
+): Urgencia | null {
+  const estado = estadoDeOrden(o)
+  const porVencer = estado === 'por_vencer' || (estado === 'a_confirmar' && o.diasParaVencer >= 0 && o.diasParaVencer <= DIAS_DE_AVISO)
+  if (!porVencer) return null
+  if (o.diasParaVencer <= DIAS_URGENCIA_ROJA) return 'roja'
+  if (o.diasParaVencer <= DIAS_URGENCIA_NARANJA) return 'naranja'
+  return 'amarilla'
+}
+
+/** Lo que va en el cuadro de Hoy: las por vencer sin factura, la primera la que vence antes, y cuántas
+ *  ya vencieron sin factura (las que no se confirmaron no cuentan: todavía no se sabe si son órdenes). */
+export function ordenesQueFaltan(ordenes: readonly Orden[]): { readonly porVencer: readonly Orden[]; readonly vencidas: number } {
+  const porVencer = ordenes
+    .filter((o) => urgenciaDeOrden(o) !== null)
+    .sort((a, b) => a.diasParaVencer - b.diasParaVencer || a.id - b.id)
+  const vencidas = ordenes.filter((o) => estadoDeOrden(o) === 'vencida').length
+  return { porVencer, vencidas }
+}
+
 /** Cuántos días después de vencida una orden sin factura sigue en "para atender". Pasado eso no
  *  desaparece (RF-1013): baja al grupo plegado de vencidas sin factura. */
 export const DIAS_QUE_SE_MUESTRA_VENCIDA = 30
