@@ -324,6 +324,53 @@ export type Database = {
         }
         Relationships: []
       }
+      cobro_conciliado: {
+        Row: {
+          anotado_en: string
+          anotado_por: string | null
+          bruto: number
+          deshecho_en: string | null
+          deshecho_por: string | null
+          fecha_pago: string | null
+          fuente: string
+          id_cobro: number
+          id_comprobante: number
+          nota: string
+        }
+        Insert: {
+          anotado_en?: string
+          anotado_por?: string | null
+          bruto: number
+          deshecho_en?: string | null
+          deshecho_por?: string | null
+          fecha_pago?: string | null
+          fuente: string
+          id_cobro?: never
+          id_comprobante: number
+          nota: string
+        }
+        Update: {
+          anotado_en?: string
+          anotado_por?: string | null
+          bruto?: number
+          deshecho_en?: string | null
+          deshecho_por?: string | null
+          fecha_pago?: string | null
+          fuente?: string
+          id_cobro?: never
+          id_comprobante?: number
+          nota?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "cobro_conciliado_id_comprobante_fkey"
+            columns: ["id_comprobante"]
+            isOneToOne: false
+            referencedRelation: "comprobante"
+            referencedColumns: ["id_comprobante"]
+          },
+        ]
+      }
       cobro_particular: {
         Row: {
           creado_en: string
