@@ -150,7 +150,7 @@ export function urgenciaDeOrden(
   o: Pick<Orden, 'aConfirmar' | 'descartada' | 'cerrada' | 'anulada' | 'facturada' | 'diasParaVencer'>,
 ): Urgencia | null {
   const estado = estadoDeOrden(o)
-  const porVencer = estado === 'por_vencer' || (estado === 'a_confirmar' && o.diasParaVencer >= 0 && o.diasParaVencer <= DIAS_DE_AVISO)
+  const porVencer = estado === 'por_vencer' || (estado === 'a_confirmar' && !o.facturada && o.diasParaVencer >= 0 && o.diasParaVencer <= DIAS_DE_AVISO)
   if (!porVencer) return null
   if (o.diasParaVencer <= DIAS_URGENCIA_ROJA) return 'roja'
   if (o.diasParaVencer <= DIAS_URGENCIA_NARANJA) return 'naranja'

@@ -216,6 +216,8 @@ describe('las órdenes que faltan facturar (RF-1015)', () => {
     expect(urgenciaDeOrden(orden({ diasParaVencer: 3, cerrada: true }))).toBeNull()
     expect(urgenciaDeOrden(orden({ diasParaVencer: -1 }))).toBeNull()
     expect(urgenciaDeOrden(orden({ diasParaVencer: 3, aConfirmar: true }))).toBe('roja')
+    // Para confirmar, pero ya con su factura vinculada: no falta facturarla.
+    expect(urgenciaDeOrden(orden({ diasParaVencer: 0, aConfirmar: true, facturada: true }))).toBeNull()
   })
 
   it('primero la que vence antes, y cuenta las ya vencidas', () => {
