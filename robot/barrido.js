@@ -126,8 +126,11 @@ function barrer() {
   // facturas para mandar (spec 016): arma los borradores que estén listos y mira los que ya están.
   const calendario = sincronizarCalendarioSinCortar(inicio)
   const facturas = armarFacturasSinCortar(inicio)
+  // Y los lunes, el resumen de las órdenes por vencer (spec 015, enmienda del 2026-12-03).
+  const resumen = resumenDeLosLunesSinCortar()
   console.log(`Avisos nuevos: ${nuevosAvisos.guardados}. Envíos nuevos: ${nuevosEnvios.guardados}. ` +
     `Mails de órdenes nuevos: ${nuevasOrdenes.guardados + paraConfirmar.guardados}. ${subidas} ${envios} ${avisos} ${calendario} ${facturas}` +
+    (resumen ? ` ${resumen}` : '') +
     (nuevosAvisos.cortado || nuevosEnvios.cortado || nuevasOrdenes.cortado || paraConfirmar.cortado ? ' Quedan más: la próxima corrida sigue.' : ' Al día.'))
 }
 

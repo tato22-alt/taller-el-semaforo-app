@@ -17,7 +17,7 @@ import { formatearPesos } from '../dominio/dinero'
 import { formatearFecha, hoyEnElTaller } from '../dominio/fechas'
 import {
   enlaceAlMail,
-  agruparOrdenes, DIAS_QUE_SE_MUESTRA_VENCIDA, estadoDeOrden, siniestroEnPalabras, siniestroTipeado, situacionEnPalabras,
+  agruparOrdenes, DIAS_DE_AVISO, DIAS_QUE_SE_MUESTRA_VENCIDA, estadoDeOrden, siniestroEnPalabras, siniestroTipeado, situacionEnPalabras,
   vencimientoEnPalabras, type Orden,
 } from '../dominio/ordenes'
 import type { FacturaParaMandar } from '../dominio/mandar-factura'
@@ -86,7 +86,7 @@ export function Ordenes() {
 
       <section>
         <h3>Para atender ({paraAtender.length})</h3>
-        {paraAtender.length === 0 && <p className="apagado">Ninguna orden por vencer en los próximos 30 días.</p>}
+        {paraAtender.length === 0 && <p className="apagado">Ninguna orden por vencer en los próximos {DIAS_DE_AVISO} días.</p>}
         {paraAtender.map(tarjeta)}
       </section>
 

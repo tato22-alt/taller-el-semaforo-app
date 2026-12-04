@@ -134,8 +134,9 @@ export type EstadoOrden =
   | 'por_vencer'
   | 'vigente'
 
-/** Con cuántos días de anticipación una orden pasa a "por vencer" (RF-1007). */
-export const DIAS_DE_AVISO = 30
+/** Con cuántos días de anticipación una orden pasa a "por vencer" (RF-1007; 60 desde la enmienda del
+ *  2026-12-03 de la spec 015, RF-1508: los mismos días que el resumen de los lunes). */
+export const DIAS_DE_AVISO = 60
 
 /** Cuántos días después de vencida una orden sin factura sigue en "para atender". Pasado eso no
  *  desaparece (RF-1013): baja al grupo plegado de vencidas sin factura. */
