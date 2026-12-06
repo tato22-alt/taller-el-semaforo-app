@@ -4,9 +4,11 @@
  * Arriba, todo lo facturado partido por estado, como lo suma la base: las partes suman lo de ARCA. Después,
  * las compañías en el orden en que hay que mirarlas, cada una con qué hacer. Cada compañía se abre hasta sus
  * facturas, y cada factura hasta el mail con que se mandó, que tiene el PDF (RF-509). El reclamo se arma acá
- * y lo manda una persona (R1). La pantalla no suma ni decide nada: pinta y llama. */
+ * y lo manda una persona (R1). Un cobro que se vio fuera del mail (portal, orden de pago, recibo) se anota en
+ * la factura, y se deshace ahí mismo. La pantalla no suma ni decide nada: pinta y llama. */
 
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
+import { anotarCobro, deshacerCobro, leerCobrosAnotados } from '../datos/cobros-anotados'
 import { TODAVIA_NO, leerCobranzas, leerFacturasDe } from '../datos/cobranzas'
 import {
   TRAMOS,
@@ -25,10 +27,12 @@ import {
   type FacturaCobranza,
   type FilaCobranzas,
 } from '../dominio/cobranzas'
+import { FUENTES, faltaParaElCobro, fuenteEnPalabras, type CobroAnotado, type Fuente } from '../dominio/cobros-anotados'
 import { formatearPesos } from '../dominio/dinero'
-import { formatearFecha } from '../dominio/fechas'
+import { formatearFecha, hoyEnElTaller } from '../dominio/fechas'
+import { leerMonto } from '../dominio/particulares'
 import { enlaceAlMail } from '../dominio/ordenes'
-import { textoDeFallo, type Fallo } from '../dominio/resultado'
+import { textoDeFallo, type Fallo, type Resultado } from '../dominio/resultado'
 
 export function Cobranzas() {
   const [filas, setFilas] = useState<readonly FilaCobranzas[] | typeof TODAVIA_NO | Fallo | null>(null)
@@ -148,10 +152,30 @@ function Compania({ fila }: { fila: FilaCobranzas }) {
 function Facturas({ cuit }: { cuit: string | null }) {
   const [facturas, setFacturas] = useState<readonly FacturaCobranza[] | Fallo | null>(null)
   const [copiado, setCopiado] = useState<'si' | 'no' | null>(null)
+  const [cobros, setCobros] = useState<readonly CobroAnotado[]>([])
+  const [ocupado, setOcupado] = useState(false)
+  const [fallo, setFallo] = useState<Fallo | null>(null)
 
-  useEffect(() => {
-    void leerFacturasDe(cuit).then((r) => setFacturas(r.ok ? ordenarFacturas(r.dato) : r.fallo))
+  const leer = useCallback(async () => {
+    const r = await leerFacturasDe(cuit)
+    setFacturas(r.ok ? ordenarFacturas(r.dato) : r.fallo)
+    if (!r.ok) return
+    // Si no se pueden leer los cobros anotados, las facturas se ven igual: sólo falta poder deshacerlos.
+    const c = await leerCobrosAnotados(r.dato.map((f) => f.id))
+    setCobros(c.ok ? c.dato : [])
   }, [cuit])
+
+  useEffect(() => { void leer() }, [leer])
+
+  async function hacer(accion: () => Promise<Resultado<null>>): Promise<boolean> {
+    setOcupado(true)
+    setFallo(null)
+    const r = await accion()
+    if (!r.ok) setFallo(r.fallo)
+    else await leer()
+    setOcupado(false)
+    return r.ok
+  }
 
   if (facturas === null) return <p className="apagado">Buscando las facturas…</p>
   if ('tipo' in facturas) return <p className="error">{textoDeFallo(facturas)}</p>
@@ -174,21 +198,30 @@ function Facturas({ cuit }: { cuit: string | null }) {
           {copiado === 'no' && <textarea readOnly value={reclamo} rows={8} aria-label="El reclamo, para copiar" />}
         </div>
       )}
+      {fallo !== null && <p className="error">{textoDeFallo(fallo)}</p>}
       <ul className="filas">
-        {abiertas.map((f) => <Factura key={f.id} f={f} />)}
+        {abiertas.map((f) => <Factura key={f.id} f={f} cobros={cobros.filter((c) => c.idComprobante === f.id)} ocupado={ocupado} hacer={hacer} />)}
       </ul>
       {cerradas.length > 0 && (
         <details className="plegado">
           <summary>Cobradas y anuladas ({cerradas.length})</summary>
-          <ul className="filas">{cerradas.map((f) => <Factura key={f.id} f={f} />)}</ul>
+          <ul className="filas">{cerradas.map((f) => <Factura key={f.id} f={f} cobros={cobros.filter((c) => c.idComprobante === f.id)} ocupado={ocupado} hacer={hacer} />)}</ul>
         </details>
       )}
     </div>
   )
 }
 
-function Factura({ f }: { f: FacturaCobranza }) {
+type PropsFactura = {
+  f: FacturaCobranza
+  cobros: readonly CobroAnotado[]
+  ocupado: boolean
+  hacer: (accion: () => Promise<Resultado<null>>) => Promise<boolean>
+}
+
+function Factura({ f, cobros, ocupado, hacer }: PropsFactura) {
   const parcial = hayPlata(f.cobrado) && hayPlata(f.saldo)
+  const puedeCobrarse = f.estado !== 'cobrada' && f.estado !== 'anulada'
   return (
     <li className={`factura-cobranza estado-${f.estado}`}>
       <p className="factura-linea">
@@ -205,6 +238,54 @@ function Factura({ f }: { f: FacturaCobranza }) {
         {!f.envioVisto && (f.estado === 'en_curso' || f.estado === 'a_reclamar' || f.estado === 'pago_no_visible') && <span>· el robot no vio el mail del envío</span>}
         {f.mailEnvio !== null && <a href={enlaceAlMail(f.mailEnvio)} target="_blank" rel="noreferrer">Ver el mail del envío</a>}
       </p>
+      {cobros.map((c) => (
+        <p key={c.idCobro} className="factura-linea apagado cobro-anotado">
+          <span>Anotado a mano: {formatearPesos(c.bruto)}{c.fechaPago !== null && ` el ${formatearFecha(c.fechaPago)}`}, visto en {fuenteEnPalabras(c.fuente)} ({c.nota})</span>
+          <button type="button" className="enlace" disabled={ocupado} onClick={() => void hacer(() => deshacerCobro(c.idCobro))}>Deshacer</button>
+        </p>
+      ))}
+      {puedeCobrarse && <AnotarCobro f={f} ocupado={ocupado} hacer={hacer} />}
     </li>
+  )
+}
+
+/** Un cobro que se vio fuera del mail. El importe se propone del saldo; dónde se vio, siempre. */
+function AnotarCobro({ f, ocupado, hacer }: Omit<PropsFactura, 'cobros'>) {
+  const hoy = hoyEnElTaller()
+  const [abierto, setAbierto] = useState(false)
+  const [importe, setImporte] = useState(() => formatearPesos(f.saldo).replace(/[$\s]/g, ''))
+  const [fechaPago, setFechaPago] = useState('')
+  const [fuente, setFuente] = useState<Fuente>('portal')
+  const [nota, setNota] = useState('')
+  const [aviso, setAviso] = useState<string | null>(null)
+
+  if (!abierto) return <button type="button" className="enlace" onClick={() => setAbierto(true)}>Ya la pagaron: anotar el cobro</button>
+
+  async function anotar(): Promise<void> {
+    const bruto = leerMonto(importe)
+    const falta = faltaParaElCobro({ monto: bruto, nota, fechaPago, hoy })
+    if (falta !== null) return setAviso(falta)
+    if (bruto === null) return
+    setAviso(null)
+    const ok = await hacer(() => anotarCobro({ idComprobante: f.id, bruto, fechaPago: fechaPago === '' ? null : fechaPago, fuente, nota }))
+    if (ok) setAbierto(false)
+  }
+
+  return (
+    <div className="anotar-cobro">
+      <label>Cuánto pagaron <input inputMode="decimal" value={importe} onChange={(e) => setImporte(e.target.value)} /></label>
+      <label>Dónde lo viste{' '}
+        <select value={fuente} onChange={(e) => setFuente(e.target.value as Fuente)}>
+          {FUENTES.map((x) => <option key={x} value={x}>{fuenteEnPalabras(x)}</option>)}
+        </select>
+      </label>
+      <label>Qué dice (número de orden de pago, recibo…) <input value={nota} onChange={(e) => setNota(e.target.value)} /></label>
+      <label>Fecha del pago, si la sabés <input type="date" max={hoy} value={fechaPago} onChange={(e) => setFechaPago(e.target.value)} /></label>
+      {aviso !== null && <p className="error">{aviso}</p>}
+      <p className="acciones">
+        <button type="button" disabled={ocupado} onClick={() => void anotar()}>Anotar el cobro</button>
+        <button type="button" className="enlace" onClick={() => setAbierto(false)}>Cancelar</button>
+      </p>
+    </div>
   )
 }

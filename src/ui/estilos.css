@@ -383,6 +383,16 @@ details summary { cursor: pointer; color: var(--acento); margin-bottom: 0.5rem; 
 .aviso-arca { border-left: 4px solid #b45309; }
 .aviso-arca p { margin: 0 0 0.25rem; }
 
+/* --- Anotar un cobro que se vio fuera del mail (cobro_conciliado) -------- */
+
+.cobro-anotado { gap: 0.4rem; }
+.anotar-cobro { display: flex; flex-direction: column; gap: 0.4rem; margin: 0.5rem 0 0.2rem; padding: 0.6rem; border: 1px solid var(--borde); border-radius: 6px; }
+.anotar-cobro label { display: flex; flex-direction: column; gap: 0.2rem; font-size: 0.9rem; }
+.anotar-cobro input, .anotar-cobro select { padding: 0.4rem; border: 1px solid var(--borde); border-radius: 6px; font: inherit; background: var(--papel); color: var(--tinta); }
+.anotar-cobro .acciones { display: flex; align-items: center; gap: 0.8rem; margin: 0.2rem 0 0; }
+.anotar-cobro .acciones button:not(.enlace) { padding: 0.45rem 0.9rem; border: 0; border-radius: 6px; background: var(--acento); color: #fff; font: inherit; cursor: pointer; }
+.anotar-cobro .acciones button:disabled { opacity: 0.6; cursor: default; }
+
 /* Urgencia de una orden sin factura (RF-1015): rojo en 7 días o menos, naranja hasta 30, amarillo hasta 60. */
 .orden.urgencia-roja { border-left: 6px solid #dc2626; background: #fef2f2; }
 .orden.urgencia-naranja { border-left: 6px solid #ea580c; background: #fff7ed; }
