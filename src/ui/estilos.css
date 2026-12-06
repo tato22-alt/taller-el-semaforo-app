@@ -392,3 +392,21 @@ details summary { cursor: pointer; color: var(--acento); margin-bottom: 0.5rem; 
 .anotar-cobro .acciones { display: flex; align-items: center; gap: 0.8rem; margin: 0.2rem 0 0; }
 .anotar-cobro .acciones button:not(.enlace) { padding: 0.45rem 0.9rem; border: 0; border-radius: 6px; background: var(--acento); color: #fff; font: inherit; cursor: pointer; }
 .anotar-cobro .acciones button:disabled { opacity: 0.6; cursor: default; }
+
+/* Urgencia de una orden sin factura (RF-1015): rojo en 7 días o menos, naranja hasta 30, amarillo hasta 60. */
+.orden.urgencia-roja { border-left: 6px solid #dc2626; background: #fef2f2; }
+.orden.urgencia-naranja { border-left: 6px solid #ea580c; background: #fff7ed; }
+.orden.urgencia-amarilla { border-left: 6px solid #ca8a04; background: #fefce8; }
+
+/* El cuadro de Hoy: una línea por orden, que lleva a Órdenes. */
+.ordenes-en-hoy { margin-bottom: 1rem; }
+.orden-que-falta { display: flex; flex-direction: column; gap: 0.1rem; padding: 0.6rem 0.8rem; margin: 0 0 0.5rem;
+  border-radius: 8px; border-left: 6px solid; color: var(--tinta); text-decoration: none; }
+.orden-que-falta .cuando { font-weight: 600; }
+.orden-que-falta .patente { margin-left: 0.4rem; }
+.orden-que-falta.urgencia-roja { border-left-color: #dc2626; background: #fef2f2; }
+.orden-que-falta.urgencia-roja .cuando { color: #b91c1c; }
+.orden-que-falta.urgencia-naranja { border-left-color: #ea580c; background: #fff7ed; }
+.orden-que-falta.urgencia-naranja .cuando { color: #c2410c; }
+.orden-que-falta.urgencia-amarilla { border-left-color: #ca8a04; background: #fefce8; }
+.orden-que-falta.urgencia-amarilla .cuando { color: #a16207; }

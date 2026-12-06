@@ -18,7 +18,7 @@ import { formatearFecha, hoyEnElTaller } from '../dominio/fechas'
 import {
   enlaceAlMail,
   agruparOrdenes, DIAS_DE_AVISO, DIAS_QUE_SE_MUESTRA_VENCIDA, estadoDeOrden, siniestroEnPalabras, siniestroTipeado, situacionEnPalabras,
-  vencimientoEnPalabras, type Orden,
+  urgenciaDeOrden, vencimientoEnPalabras, type Orden,
 } from '../dominio/ordenes'
 import type { FacturaParaMandar } from '../dominio/mandar-factura'
 import { textoDeFallo, type Fallo, type Resultado } from '../dominio/resultado'
@@ -129,8 +129,9 @@ type PropsTarjeta = { orden: Orden; companias: readonly Compania[]; ocupado: boo
 function TarjetaOrden({ orden: o, companias, paraMandar, ocupado, hacer }: PropsTarjeta & { paraMandar: FacturaParaMandar | null }) {
   const estado = estadoDeOrden(o)
   const situacion = situacionEnPalabras(o)
+  const urgencia = urgenciaDeOrden(o)
   return (
-    <div className={`tarjeta orden orden-${estado}`}>
+    <div className={`tarjeta orden orden-${estado}${urgencia !== null ? ` urgencia-${urgencia}` : ''}`}>
       <p className="orden-encabezado">
         <strong>{o.compania ?? 'Sin compañía'}</strong> · {siniestroEnPalabras(o.siniestro)}
         {o.patente !== null && <span className="patente">{o.patente}</span>}
