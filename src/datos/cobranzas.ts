@@ -1,7 +1,8 @@
 /* Cobranzas (fase 3 de la spec 005 de semaforo-base). Sólo lectura: el estado de cada factura y lo que
  * debe cada compañía los deriva la base (vw_cobranza_factura, vw_cobranzas), y nadie carga nada. */
 
-import { esEstado, esTramo, type FacturaCobranza, type FilaCobranzas } from '../dominio/cobranzas'
+import { esEstado, esTramo, estadoEnPalabras, explicacionDe, numeroDeFactura, prioridadDeReclamo, type FacturaCobranza, type FilaCobranzas } from '../dominio/cobranzas'
+import type { FacturaPendiente } from '../dominio/pendientes'
 import { bien, mal, type Resultado } from '../dominio/resultado'
 import { TODAVIA_NO } from './avisos'
 import { obtenerCliente, type ClienteBase } from './cliente-supabase'
@@ -99,6 +100,30 @@ export async function leerFacturasDe(cuit: string | null, base: ClienteBase | nu
     diasVencida: f.dias_vencida,
     fechaPrometida: f.fecha_prometida,
     ultimoPago: f.ultimo_pago,
+    siniestros: f.siniestros,
+  }] : [])))
+}
+
+/** Todas las facturas que figuran como deuda, de todas las compañías, para el Excel de pendientes
+ *  (spec 018). Qué es deuda lo dice la base (es_deuda), con la misma regla que Cobranzas. */
+export async function leerFacturasQueSeDeben(base: ClienteBase | null = null): Promise<Resultado<readonly FacturaPendiente[] | typeof TODAVIA_NO>> {
+  const cliente = await clienteConSesion(base)
+  if (!cliente.ok) return cliente
+  const r = await cliente.dato.from('vw_cobranza_factura').select(`compania, ${COLUMNAS_FACTURA}`).eq('es_deuda', true)
+    .order('fecha_emision').order('id_comprobante')
+  if (r.error !== null) return r.error.code !== undefined && SIN_COBRANZAS.has(r.error.code) ? bien(TODAVIA_NO) : mal(clasificar(r.error))
+  return bien((r.data as unknown as (FilaFactura & { compania: string | null })[]).flatMap((f) => (esEstado(f.estado) ? [{
+    compania: f.compania ?? 'Sin ficha de compañía',
+    factura: numeroDeFactura({ puntoVenta: f.punto_venta, numero: f.numero }),
+    numero: f.numero,
+    fecha: f.fecha_emision,
+    saldo: String(f.saldo),
+    dias: f.dias,
+    estado: estadoEnPalabras(f.estado),
+    prioridad: prioridadDeReclamo(f.estado),
+    queHacer: explicacionDe(f.estado),
+    vence: f.vence,
+    diasVencida: f.dias_vencida,
     siniestros: f.siniestros,
   }] : [])))
 }

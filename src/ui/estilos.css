@@ -410,3 +410,10 @@ details summary { cursor: pointer; color: var(--acento); margin-bottom: 0.5rem; 
 .orden-que-falta.urgencia-naranja .cuando { color: #c2410c; }
 .orden-que-falta.urgencia-amarilla { border-left-color: #ca8a04; background: #fefce8; }
 .orden-que-falta.urgencia-amarilla .cuando { color: #a16207; }
+
+/* --- Bajar los pendientes en Excel (spec 018) ------------------------------ */
+
+.bajar-pendientes { margin: 1rem 0; }
+.bajar-pendientes button { padding: 0.5rem 1rem; border: 0; border-radius: 6px; background: var(--acento); color: #fff; font: inherit; cursor: pointer; }
+.bajar-pendientes button:disabled { opacity: 0.6; cursor: default; }
+.bajar-pendientes p { margin: 0.3rem 0 0; }

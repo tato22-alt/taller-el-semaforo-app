@@ -3,7 +3,7 @@
 
 import { describe, expect, it } from 'vitest'
 import type { ClienteBase } from './cliente-supabase'
-import { leerCobranzas, leerFacturasDe } from './cobranzas'
+import { leerCobranzas, leerFacturasDe, leerFacturasQueSeDeben } from './cobranzas'
 
 function clienteFalso(o: { conSesion?: boolean; filas?: readonly unknown[]; error?: { code: string; message: string } } = {}) {
   const llamadas: string[] = []
@@ -55,6 +55,16 @@ describe('cobranzas, en la base', () => {
     const sinFicha = clienteFalso()
     await leerFacturasDe(null, sinFicha.cliente)
     expect(sinFicha.llamadas).toContain('  where con_ficha = false')
+  })
+
+  it('para el Excel, pide todas las que son deuda, con su compañía y los textos de Cobranzas', async () => {
+    const { cliente, llamadas } = clienteFalso({ filas: [{ ...factura, compania: 'Compañía Uno' }, { ...factura, id_comprobante: 9, compania: null, estado: 'en_curso' }] })
+    const r = await leerFacturasQueSeDeben(cliente)
+    expect(llamadas).toEqual(['select vw_cobranza_factura 19 columnas', '  where es_deuda = true', '  order fecha_emision', '  order id_comprobante'])
+    expect(r.ok && r.dato !== 'todavia_no' && r.dato.map((f) => [f.compania, f.factura, f.estado, f.prioridad, f.saldo])).toEqual([
+      ['Compañía Uno', '0002-00003285', 'A reclamar', 0, '150.00'],
+      ['Sin ficha de compañía', '0002-00003285', 'En plazo', 5, '150.00'],
+    ])
   })
 
   it('sin sesión no pregunta nada: lo dice', async () => {

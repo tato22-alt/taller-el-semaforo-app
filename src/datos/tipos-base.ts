@@ -2336,6 +2336,21 @@ export type Database = {
         ComputedFields: never
         Relationships: []
       }
+      vw_presupuestos_sin_respuesta: {
+        Row: {
+          cliente: string | null
+          dias: number | null
+          fecha_presupuesto: string | null
+          id_trabajo: number | null
+          monto_total: number | null
+          numero_presupuesto: number | null
+          origen: string | null
+          patente: string | null
+          telefono: string | null
+          vehiculo: string | null
+        }
+        Relationships: []
+      }
       vw_retenciones_mes: {
         Row: {
           companias: number | null
@@ -2450,6 +2465,7 @@ export type Database = {
         Args: { p_buscado: string; p_cuit: string }
         Returns: number[]
       }
+      fn_pesos_texto: { Args: { p_importe: number }; Returns: string }
       fn_proximo_numero_presupuesto: {
         Args: Record<PropertyKey, never>
         Returns: number
