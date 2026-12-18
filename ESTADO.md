@@ -12,6 +12,12 @@
 >   dólares (nunca sumados), los dos CUIT del taller (la SRL y Adrián, desde enero) con el mes de cada uno
 >   en La plata, el aviso de ARCA atrasado en Hoy, Importar que pregunta de qué CUIT son las compras, y las
 >   pestañas Deudas y Pagos de la planilla del robot, que suben solas (`robot/README.md`).
+> - **Al 2026-12-18, spec 018 de `semaforo-base` (los pendientes en Excel):** en Hoy, «Bajar los pendientes en
+>   Excel» baja un `.xlsx` con cuatro hojas (compañías y particulares que deben, órdenes sin factura y
+>   presupuestos sin respuesta), armado en `src/dominio/excel.ts` sin librería. La migración
+>   (`20261218120000_pendientes_en_excel.sql`, 14/14 en local) suma la vista de presupuestos sin respuesta y
+>   tres fechas al calendario del robot (reclamar los lunes, llamar por deudas y por presupuestos), sin
+>   cambiar el robot. Hasta que se aplique, la hoja de presupuestos dice que se activa después.
 > - **La plata del taller** (spec 013, hecha el 2026-11-17, sin publicar): el archivo de Recibidos de ARCA
 >   en Importar; en Hoy, la plata de cada auto que salió y quién debe; y la pantalla La plata del taller,
 >   con el mes, el IVA estimado y las compras por rubro. La migración de `semaforo-base`

@@ -184,6 +184,18 @@ export function estadoDeOrden(
   return 'vigente'
 }
 
+/** Las órdenes sin factura que todavía se pueden facturar, para el Excel de pendientes (spec 018): las
+ *  vigentes, las por vencer y las que vencieron hace poco (las de "para atender"). Las para confirmar no
+ *  van: todavía no se sabe si son órdenes. La que vence antes, primero. */
+export function ordenesSinFactura(ordenes: readonly Orden[]): Orden[] {
+  return ordenes
+    .filter((o) => {
+      const e = estadoDeOrden(o)
+      return e === 'vigente' || e === 'por_vencer' || (e === 'vencida' && o.diasParaVencer >= -DIAS_QUE_SE_MUESTRA_VENCIDA)
+    })
+    .sort((a, b) => a.diasParaVencer - b.diasParaVencer || a.id - b.id)
+}
+
 export type Grupos = {
   /** Las que el robot adivinó: arriba de todo, hasta que alguien diga si son órdenes. */
   readonly paraConfirmar: readonly Orden[]

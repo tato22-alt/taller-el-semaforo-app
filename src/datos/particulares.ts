@@ -97,6 +97,20 @@ export async function leerPlataDeParticulares(base: ClienteBase | null = null): 
   })
 }
 
+/** Las deudas de particulares con saldo, para el Excel de pendientes (spec 018). Sin el permiso de ver la
+ *  plata, la base no devuelve ninguna: se distingue mirando la sesión, no el vacío (RLS calla). */
+export async function leerDeudasConSaldo(base: ClienteBase | null = null): Promise<Resultado<readonly Deuda[] | 'sin_permiso' | typeof TODAVIA_NO>> {
+  const cliente = base === null ? obtenerCliente() : bien(base)
+  if (!cliente.ok) return cliente
+  const sesion = await sesionActual(cliente.dato)
+  if (!sesion.ok) return mal(sesion.fallo)
+  if (sesion.dato === null) return mal({ tipo: 'sin_sesion' })
+  if (!sesion.dato.vePlata) return bien('sin_permiso')
+  const r = await cliente.dato.from('vw_deudas_particulares').select(COLUMNAS_DEUDA).gt('saldo', 0).order('fecha').order('id_deuda')
+  if (r.error !== null) return r.error.code !== undefined && SIN_LA_MIGRACION.has(r.error.code) ? bien(TODAVIA_NO) : mal(clasificar(r.error))
+  return bien((r.data as unknown as FilaDeuda[]).map(deuda))
+}
+
 /** Lo que se anota al entregar un auto: un cobro, una deuda, o las dos (lo decide dominio/particulares).
  *  La deuda va primero: es lo que no se puede perder. Si el cobro falla después, se dice. */
 export async function anotarAlSalir(

@@ -19,6 +19,7 @@ import { linkDeWhatsApp } from '../dominio/telefono'
 import { LoQueDeben, PreguntasDeLaPlata, usarPlata } from './PlataEnHoy'
 import { AvisoDeArca } from './AvisoDeArca'
 import { OrdenesEnHoy } from './OrdenesEnHoy'
+import { BajarPendientes } from './BajarPendientes'
 
 type Hacer = (accion: () => Promise<Resultado<null>>) => Promise<void>
 
@@ -92,6 +93,7 @@ export function Hoy() {
       )}
 
       <LoQueDeben estado={plata} />
+      <BajarPendientes />
 
       {noVolvieron.length > 0 && (
         <details>

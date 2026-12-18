@@ -43,6 +43,15 @@ export function explicacionDe(e: EstadoFactura): string {
   return EXPLICACIONES[e]
 }
 
+/** En qué orden se encara cada estado: 0 primero. Lo que hay que reclamar, antes que lo que está en plazo. */
+const PRIORIDAD: Record<EstadoFactura, number> = {
+  a_reclamar: 0, sin_evidencia: 1, pago_no_visible: 2, pagada_sin_importe: 3, aprobada: 4, en_curso: 5, cobrada: 6, anulada: 7,
+}
+
+export function prioridadDeReclamo(e: EstadoFactura): number {
+  return PRIORIDAD[e]
+}
+
 /** Los estados que son plata que alguien debe. */
 export function esDeuda(e: EstadoFactura): boolean {
   return e === 'a_reclamar' || e === 'en_curso' || e === 'aprobada'

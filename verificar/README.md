@@ -10,6 +10,8 @@ node verificar/plata.mjs /tmp/dist-mock /tmp/capturas
 ```
 
 - `ordenes-en-hoy.mjs`: RF-1015 de la spec 010. El cuadro de órdenes que faltan facturar arriba de Hoy, y los colores en Órdenes.
+- `pendientes.mjs`: la spec 018 de `semaforo-base`. El botón «Bajar los pendientes en Excel» de Hoy, con y sin el
+  permiso de ver la plata y antes de la migración; guarda los archivos que baja.
 - `plata.mjs`: la spec 013 de `semaforo-base`. La pregunta de la plata y quién debe en Hoy, la pantalla
   La plata del taller, y el archivo de Recibidos en Importar, con y sin el permiso de ver la plata.
 
