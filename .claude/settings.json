@@ -4,5 +4,22 @@
     "commit": "",
     "pr": "",
     "sessionUrl": false
+  },
+  "permissions": {
+    "additionalDirectories": ["../semaforo-base"]
+  },
+  "hooks": {
+    "PostToolUse": [
+      {
+        "matcher": "Edit|Write",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/armar-robot.mjs\"",
+            "statusMessage": "Rearmando robot.gs"
+          }
+        ]
+      }
+    ]
   }
 }
