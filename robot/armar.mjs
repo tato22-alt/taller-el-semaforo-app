@@ -14,7 +14,7 @@ const LECTORES = join(AQUI, 'lectores')
 
 export function armar() {
   const fuentes = [
-    ...readdirSync(LECTORES).filter((n) => n.endsWith('.js')).sort().map((n) => join('lectores', n)),
+    ...readdirSync(LECTORES).filter((n) => n.endsWith('.js')).sort().map((n) => `lectores/${n}`), // '/' fijo: el nombre se imprime en robot.gs y join pone '\' en Windows
     'calendario.js',
     'mandar.js',
     'resumen.js',

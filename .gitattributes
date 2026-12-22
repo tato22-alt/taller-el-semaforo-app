@@ -1,0 +1,3 @@
+# LF en todas las máquinas: robot.gs se compara byte a byte con sus fuentes (robot/lectores.test.ts),
+# y el autocrlf de Windows las convertía a CRLF.
+* text=auto eol=lf
