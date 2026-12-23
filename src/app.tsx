@@ -10,66 +10,57 @@ import { Retenciones } from './ui/Retenciones'
 import { Cobranzas } from './ui/Cobranzas'
 import { LaPlata } from './ui/LaPlata'
 import { Login } from './ui/Login'
+import { Marca, Marco } from './ui/Marco'
+import { RedDeErrores } from './ui/RedDeErrores'
 import { cerrarSesion } from './datos/sesion'
+import { hashDeRuta, type Ruta } from './dominio/ruta'
 import { textoDeFallo } from './dominio/resultado'
 
 export function App() {
   const ruta = usarRuta()
   const estado = usarSesion()
 
-  return (
-    <div className="envoltorio">
-      <header className="encabezado">
-        <h1>El Semáforo</h1>
-        {estado.fase === 'adentro' && (
-          <nav className="navegacion">
-            {ruta.pantalla !== 'hoy' && <a href="#/hoy">Hoy</a>}
-            {ruta.pantalla !== 'cobranzas' && <a href="#/cobranzas">Cobranzas</a>}
-            {/* Sólo para quien ve la plata (spec 013). Esconder el link no protege nada: lo hace la base. */}
-            {estado.sesion.vePlata && ruta.pantalla !== 'plata' && <a href="#/plata">La plata</a>}
-            {ruta.pantalla !== 'tablero' && <a href="#/">Tablero</a>}
-            {ruta.pantalla !== 'importar' && <a href="#/importar">Importar de ARCA</a>}
-            {ruta.pantalla !== 'revisar' && <a href="#/revisar">Revisar</a>}
-            {ruta.pantalla !== 'ordenes' && <a href="#/ordenes">Órdenes de trabajo</a>}
-            {ruta.pantalla !== 'retenciones' && <a href="#/retenciones">Retenciones</a>}
-          </nav>
-        )}
-      </header>
-
-      {/* Quién está adentro, siempre a la vista. Con la base vacía, "no hay sesión" y
-          "no hay presupuestos" se ven igual, y ésta es la línea que los separa. */}
-      {estado.fase === 'adentro' && (
-        <p className="identidad apagado">
-          {estado.sesion.email}
-          <button type="button" className="enlace" onClick={() => void cerrarSesion()}>
-            Salir
-          </button>
-        </p>
-      )}
-
-      <main>
+  if (estado.fase !== 'adentro') {
+    return (
+      <div className="afuera">
+        <Marca />
         {estado.fase === 'cargando' && <p className="apagado">Abriendo…</p>}
-
-        {estado.fase === 'rota' && (
-          <div className="tarjeta">
-            <p className="error">{textoDeFallo(estado.fallo)}</p>
-          </div>
-        )}
-
+        {estado.fase === 'rota' && <p className="error tarjeta">{textoDeFallo(estado.fallo)}</p>}
         {estado.fase === 'afuera' && <Login />}
+      </div>
+    )
+  }
 
-        {estado.fase === 'adentro' && ruta.pantalla === 'tablero' && <Tablero />}
-        {estado.fase === 'adentro' && ruta.pantalla === 'ficha' && (
-          <Ficha idTrabajo={ruta.idTrabajo} />
-        )}
-        {estado.fase === 'adentro' && ruta.pantalla === 'importar' && <Importar vePlata={estado.sesion.vePlata} />}
-        {estado.fase === 'adentro' && ruta.pantalla === 'revisar' && <Revisar />}
-        {estado.fase === 'adentro' && ruta.pantalla === 'ordenes' && <Ordenes />}
-        {estado.fase === 'adentro' && ruta.pantalla === 'hoy' && <Hoy />}
-        {estado.fase === 'adentro' && ruta.pantalla === 'retenciones' && <Retenciones />}
-        {estado.fase === 'adentro' && ruta.pantalla === 'cobranzas' && <Cobranzas />}
-        {estado.fase === 'adentro' && ruta.pantalla === 'plata' && <LaPlata vePlata={estado.sesion.vePlata} />}
-      </main>
-    </div>
+  // El mail de quien entró queda siempre a la vista, en el marco: con la base vacía, "no hay sesión" y
+  // "no hay datos" se ven igual, y ésa es la línea que los separa.
+  return (
+    <Marco ruta={ruta} email={estado.sesion.email} vePlata={estado.sesion.vePlata} salir={() => void cerrarSesion()}>
+      <RedDeErrores key={hashDeRuta(ruta)}>
+        <Pantalla ruta={ruta} vePlata={estado.sesion.vePlata} />
+      </RedDeErrores>
+    </Marco>
   )
+}
+
+function Pantalla({ ruta, vePlata }: { ruta: Ruta; vePlata: boolean }) {
+  switch (ruta.pantalla) {
+    case 'hoy':
+      return <Hoy />
+    case 'tablero':
+      return <Tablero />
+    case 'ficha':
+      return <Ficha idTrabajo={ruta.idTrabajo} />
+    case 'cobranzas':
+      return <Cobranzas />
+    case 'ordenes':
+      return <Ordenes />
+    case 'revisar':
+      return <Revisar />
+    case 'retenciones':
+      return <Retenciones />
+    case 'plata':
+      return <LaPlata vePlata={vePlata} />
+    case 'importar':
+      return <Importar vePlata={vePlata} />
+  }
 }

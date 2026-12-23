@@ -9,7 +9,7 @@ export function Ficha({ idTrabajo }: { readonly idTrabajo: number }) {
         Pendiente. Va después del tablero, porque se entra desde ahí.
       </p>
       <p>
-        <a href="#/">Volver al tablero</a>
+        <a href="#/autos">Volver a los presupuestos</a>
       </p>
     </div>
   )
