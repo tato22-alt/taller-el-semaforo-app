@@ -1,13 +1,14 @@
 /* Cobranzas: cuánto me deben, quién, desde cuándo, y qué hago hoy para cobrarlo. Fase 3 de la spec 005 de
  * semaforo-base.
  *
- * Arriba, todo lo facturado partido por estado, como lo suma la base: las partes suman lo de ARCA. Después,
- * las compañías en el orden en que hay que mirarlas, cada una con qué hacer. Cada compañía se abre hasta sus
+ * Arriba, los números que importan y dos gráficos (cuánto debe cada compañía, y cuánto de lo facturado ya se
+ * cobró); tocar una barra abre esa compañía. Después, las compañías en el orden en que hay que mirarlas, cada
+ * una con qué hacer. Lo que quiere decir cada estado queda plegado al final. Cada compañía se abre hasta sus
  * facturas, y cada factura hasta el mail con que se mandó, que tiene el PDF (RF-509). El reclamo se arma acá
  * y lo manda una persona (R1). Un cobro que se vio fuera del mail (portal, orden de pago, recibo) se anota en
  * la factura, y se deshace ahí mismo. La pantalla no suma ni decide nada: pinta y llama. */
 
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { anotarCobro, deshacerCobro, leerCobrosAnotados } from '../datos/cobros-anotados'
 import { TODAVIA_NO, leerCobranzas, leerFacturasDe } from '../datos/cobranzas'
 import {
@@ -33,9 +34,14 @@ import { formatearFecha, hoyEnElTaller } from '../dominio/fechas'
 import { leerMonto } from '../dominio/particulares'
 import { enlaceAlMail } from '../dominio/ordenes'
 import { textoDeFallo, type Fallo, type Resultado } from '../dominio/resultado'
+import { GraficosDeCobranza } from './GraficosDeCobranza'
 
 export function Cobranzas() {
   const [filas, setFilas] = useState<readonly FilaCobranzas[] | typeof TODAVIA_NO | Fallo | null>(null)
+  // Qué compañía tiene las facturas abiertas. Vive acá y no en cada tarjeta porque los gráficos también
+  // las abren: tocar una barra baja hasta esa compañía y muestra sus facturas.
+  const [abierta, setAbierta] = useState<string | null>(null)
+  const lista = useRef<HTMLElement>(null)
 
   useEffect(() => {
     void leerCobranzas().then((r) => setFilas(r.ok ? r.dato : r.fallo))
@@ -57,31 +63,73 @@ export function Cobranzas() {
   const abiertas = companias.filter(tieneAlgoAbierto)
   const alDia = companias.filter((f) => !tieneAlgoAbierto(f))
   const sinFicha = filas.find((f) => f.fila === 'sin_ficha')
+  const clave = (f: FilaCobranzas): string => f.cuit ?? f.compania
+
+  function abrir(f: FilaCobranzas): void {
+    setAbierta(clave(f))
+    // Después de pintar: baja hasta la tarjeta de la compañía.
+    requestAnimationFrame(() => lista.current?.querySelector(`[data-clave="${CSS.escape(clave(f))}"]`)?.scrollIntoView({ behavior: 'smooth', block: 'start' }))
+  }
+  const alternar = (f: FilaCobranzas): void => setAbierta(abierta === clave(f) ? null : clave(f))
 
   return (
     <div className="cobranzas">
       <h2>Cobranzas</h2>
-      {total !== undefined && <Resumen total={total} />}
-      <section>
-        <h3>Por compañía</h3>
+      {total !== undefined && <Numeros total={total} />}
+      <GraficosDeCobranza filas={filas} abrir={abrir} />
+      <section ref={lista}>
+        <h3>Compañías con algo para hacer</h3>
         {abiertas.length === 0 && <p className="apagado">Ninguna compañía tiene nada abierto.</p>}
-        {abiertas.map((f) => <Compania key={f.cuit ?? f.compania} fila={f} />)}
-        {sinFicha !== undefined && tieneAlgoAbierto(sinFicha) && <Compania fila={sinFicha} />}
+        {abiertas.map((f) => <Compania key={clave(f)} fila={f} abierta={abierta === clave(f)} alternar={() => alternar(f)} />)}
+        {sinFicha !== undefined && tieneAlgoAbierto(sinFicha) && (
+          <Compania fila={sinFicha} abierta={abierta === clave(sinFicha)} alternar={() => alternar(sinFicha)} />
+        )}
       </section>
       {alDia.length > 0 && (
         <details className="plegado">
           <summary>Al día ({alDia.length})</summary>
           <ul className="notas">
-            {alDia.map((f) => <li key={f.cuit ?? f.compania}>{f.compania} · cobrado {formatearPesos(f.cobrado)}</li>)}
+            {alDia.map((f) => <li key={clave(f)}>{f.compania} · cobrado {formatearPesos(f.cobrado)}</li>)}
           </ul>
         </details>
       )}
+      {total !== undefined && <QueQuiereDecir total={total} />}
     </div>
   )
 }
 
-/** Lo facturado, partido en lo que cada estado suma. */
-function Resumen({ total }: { total: FilaCobranzas }) {
+/** Los números que importan, arriba y grandes. Cada uno es un monto que da la base. */
+function Numeros({ total }: { total: FilaCobranzas }) {
+  const facturas = (n: number): string => (n === 1 ? '1 factura' : `${n} facturas`)
+  return (
+    <div className="numeros">
+      <div className="numero-tarjeta principal">
+        <span className="numero-etiqueta">Te deben</span>
+        <strong className="numero-valor">{formatearPesos(total.deuda)}</strong>
+        <span className="numero-nota">{facturas(total.facturasDeuda)}</span>
+      </div>
+      <div className="numero-tarjeta grupo-reclamar">
+        <span className="numero-etiqueta"><span className="muestra grupo-reclamar" aria-hidden="true" />A reclamar</span>
+        <strong className="numero-valor">{formatearPesos(total.aReclamar)}</strong>
+        <span className="numero-nota">{facturas(total.facturasAReclamar)} vencidas sin aviso de pago</span>
+      </div>
+      <div className="numero-tarjeta">
+        <span className="numero-etiqueta"><span className="muestra grupo-no_se_sabe" aria-hidden="true" />Sin señal de envío</span>
+        <strong className="numero-valor">{formatearPesos(total.sinEvidencia)}</strong>
+        <span className="numero-nota">{facturas(total.facturasSinEvidencia)}: ¿se mandaron?</span>
+      </div>
+      <div className="numero-tarjeta">
+        <span className="numero-etiqueta"><span className="muestra grupo-no_se_sabe" aria-hidden="true" />No se ve el pago</span>
+        <strong className="numero-valor">{formatearPesos(total.pagoNoVisible)}</strong>
+        <span className="numero-nota">{facturas(total.facturasPagoNoVisible)}: confirmalo en el portal</span>
+      </div>
+    </div>
+  )
+}
+
+/** Lo facturado, partido en lo que cada estado suma, con qué quiere decir cada uno. Plegado: sirve la
+ *  primera vez, y a la vista estorba las cien siguientes. */
+function QueQuiereDecir({ total }: { total: FilaCobranzas }) {
   const partes: readonly { estado: EstadoFactura; importe: string; facturas?: number }[] = [
     { estado: 'a_reclamar', importe: total.aReclamar, facturas: total.facturasAReclamar },
     { estado: 'en_curso', importe: total.enCurso },
@@ -93,13 +141,10 @@ function Resumen({ total }: { total: FilaCobranzas }) {
     { estado: 'anulada', importe: total.anulado },
   ]
   return (
-    <section className="tarjeta resumen-cobranzas">
-      <p className="cifra-principal">
-        <span className="apagado">Te deben</span> <strong>{formatearPesos(total.deuda)}</strong>
-        <span className="apagado"> · {total.facturasDeuda === 1 ? '1 factura' : `${total.facturasDeuda} facturas`}</span>
-      </p>
+    <details className="plegado tarjeta resumen-cobranzas">
+      <summary>¿Qué quiere decir cada estado?</summary>
       <ul className="estados">
-        {partes.filter((p) => hayPlata(p.importe) || p.estado === 'a_reclamar').map((p) => (
+        {partes.map((p) => (
           <li key={p.estado} className={`estado-${p.estado}`}>
             <span className="estado-nombre">{estadoEnPalabras(p.estado)}</span>
             <span className="estado-importe">
@@ -110,15 +155,12 @@ function Resumen({ total }: { total: FilaCobranzas }) {
           </li>
         ))}
       </ul>
-      <p className="apagado">
-        Facturado: {formatearPesos(total.facturado)} en {total.facturas} facturas. Las partes de arriba suman exactamente eso, lo mismo que ARCA.
-      </p>
-    </section>
+      <p className="apagado">Facturado: {formatearPesos(total.facturado)} en {total.facturas} facturas, igual que en ARCA. Las partes de arriba suman eso.</p>
+    </details>
   )
 }
 
-function Compania({ fila }: { fila: FilaCobranzas }) {
-  const [abierta, setAbierta] = useState(false)
+function Compania({ fila, abierta, alternar }: { fila: FilaCobranzas; abierta: boolean; alternar: () => void }) {
   const tramos = TRAMOS.filter((t) => hayPlata(fila.deudaPorTramo[t]))
   const tareas = queHacer(fila)
   // En el orden en que importan; la primera letra la pone en mayúscula la hoja de estilos.
@@ -127,7 +169,7 @@ function Compania({ fila }: { fila: FilaCobranzas }) {
     ['sin señal de envío', fila.sinEvidencia], ['pagada sin importe', fila.pagadaSinImporte],
   ] as const).filter(([, importe]) => hayPlata(importe)).map(([que, importe]) => `${que} ${formatearPesos(importe)}`)
   return (
-    <div className={`tarjeta compania-cobranza${hayPlata(fila.aReclamar) ? ' con-reclamo' : ''}`}>
+    <div className={`tarjeta compania-cobranza${hayPlata(fila.aReclamar) ? ' con-reclamo' : ''}`} data-clave={fila.cuit ?? fila.compania}>
       <p className="compania-encabezado">
         <strong>{fila.compania}</strong>
         {hayPlata(fila.aReclamar) && <span className="monto-reclamar">A reclamar {formatearPesos(fila.aReclamar)}</span>}
@@ -143,7 +185,7 @@ function Compania({ fila }: { fila: FilaCobranzas }) {
         <p className="compania-linea apagado">Facturas a un CUIT sin ficha de compañía (particulares y otros): sin ficha no se sabe por dónde se mandan ni cuándo vencen.</p>
       )}
       {tareas.length > 0 && <ul className="que-hacer">{tareas.map((t) => <li key={t}>{t}</li>)}</ul>}
-      <button type="button" className="enlace" onClick={() => setAbierta(!abierta)}>{abierta ? 'Ocultar las facturas' : `Ver las facturas (${fila.facturas})`}</button>
+      <button type="button" className={abierta ? 'secundario' : ''} onClick={alternar}>{abierta ? 'Ocultar las facturas' : `Ver las facturas (${fila.facturas})`}</button>
       {abierta && <Facturas cuit={fila.fila === 'sin_ficha' ? null : fila.cuit} />}
     </div>
   )

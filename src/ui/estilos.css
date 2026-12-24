@@ -1,419 +1,606 @@
-/* CSS plano, sin framework (decisión del 2026-09-12).
- * Mobile primero: los anchos grandes se agregan con media queries, no al revés. */
+/* CSS plano, sin framework (decisión del 2026-09-12). Mobile primero: lo ancho se agrega con media queries.
+ *
+ * Está ordenado como un sistema de diseño chico:
+ *   1. Tokens: colores, espacios, letra, bordes. Ningún color ni tamaño se escribe a mano más abajo.
+ *   2. Base: los elementos sueltos (botón, campo, link) ya salen bien, sin clases.
+ *   3. El marco: barra lateral, pestañas, barra de abajo.
+ *   4. Componentes: tarjeta, insignia, número destacado.
+ *   5. Lo propio de cada pantalla: sólo disposición, nunca otro botón ni otro color.
+ *
+ * Dos reglas que no se negocian, porque la app se usa en el taller, parado y con una mano:
+ *   - Todo lo que se toca mide por lo menos 44 px de alto.
+ *   - El texto chico y gris pasa el contraste de WCAG AA (4,5:1) sobre cualquier fondo de la app. */
+
+/* --- 1. Tokens -------------------------------------------------------------------------------- */
 
 :root {
-  --tinta: #18181b;
-  --tinta-suave: #71717a;
-  --papel: #fafafa;
-  --tarjeta: #ffffff;
+  /* Neutros (la familia zinc). */
+  --fondo: #f4f4f5;
+  --superficie: #ffffff;
+  --superficie-hundida: #fafafa;
   --borde: #e4e4e7;
+  --borde-fuerte: #d4d4d8;
+  --tinta: #18181b;
+  --tinta-suave: #52525b; /* 7,7:1 sobre blanco, 6,8:1 sobre los fondos de color: pasa AA siempre. */
+
+  /* El acento: lo que se toca. */
   --acento: #1d4ed8;
+  --acento-hover: #1e40af;
+  --acento-suave: #eff6ff;
+
+  /* El semáforo. Cada color tiene tres usos: la línea (borde), el fondo y el texto sobre ese fondo. */
+  --rojo: #dc2626;     --rojo-fondo: #fef2f2;     --rojo-texto: #b91c1c;
+  --naranja: #ea580c;  --naranja-fondo: #fff7ed;  --naranja-texto: #c2410c;
+  --ambar: #d97706;    --ambar-fondo: #fffbeb;    --ambar-texto: #b45309;
+  --amarillo: #ca8a04; --amarillo-fondo: #fefce8; --amarillo-texto: #a16207;
+  --verde: #16a34a;    --verde-fondo: #f0fdf4;    --verde-texto: #15803d;
+  --violeta: #7c3aed;
+
+  /* Espacios, de a 4 px. */
+  --e1: 0.25rem; --e2: 0.5rem; --e3: 0.75rem; --e4: 1rem; --e5: 1.25rem; --e6: 1.5rem; --e8: 2rem;
+
+  /* Letra: cinco tamaños y nada más. */
+  --t-mini: 0.8125rem;   /* 13 px: etiquetas */
+  --t-chico: 0.875rem;   /* 14 px: datos secundarios */
+  --t-base: 1rem;        /* 16 px */
+  --t-sub: 1.25rem;      /* 20 px: patente, número destacado chico */
+  --t-titulo: 1.625rem;  /* 26 px: título de pantalla, número principal */
+
+  --radio: 0.75rem;
+  --radio-chico: 0.5rem;
+  --sombra: 0 1px 2px rgb(0 0 0 / 0.04), 0 1px 3px rgb(0 0 0 / 0.06);
+  --toque: 2.75rem; /* 44 px: el mínimo para el pulgar */
+  --ancho-lateral: 15rem;
+
   color-scheme: light;
 }
+
+/* --- 2. Base ---------------------------------------------------------------------------------- */
 
 * { box-sizing: border-box; }
 
 body {
   margin: 0;
-  background: var(--papel);
+  background: var(--fondo);
   color: var(--tinta);
   font: 16px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-  /* El tablero se usa parado, con una mano: nada de texto chico. */
   -webkit-text-size-adjust: 100%;
+  -webkit-font-smoothing: antialiased;
 }
 
-.envoltorio {
-  max-width: 46rem;
-  margin: 0 auto;
-  padding: 1rem 1rem 4rem;
-}
+h2 { margin: 0; font-size: var(--t-titulo); line-height: 1.2; letter-spacing: -0.02em; }
+h3 { margin: 0; font-size: var(--t-base); font-weight: 650; }
+p { margin: 0; }
 
-.encabezado {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 1rem;
-  padding: 0.5rem 0 1.25rem;
-}
+a { color: var(--acento); text-underline-offset: 2px; }
+a:hover { color: var(--acento-hover); }
 
-.encabezado h1 {
-  margin: 0;
-  font-size: 1.25rem;
-  letter-spacing: -0.01em;
-}
+:focus-visible { outline: 3px solid color-mix(in srgb, var(--acento) 45%, transparent); outline-offset: 2px; }
 
-.encabezado a { color: var(--acento); font-size: 0.9rem; }
-
-.tarjeta {
-  background: var(--tarjeta);
-  border: 1px solid var(--borde);
-  border-radius: 0.75rem;
-  padding: 1.25rem;
-}
-
-.apagado { color: var(--tinta-suave); }
-
-.pendiente {
-  display: grid;
-  gap: 0.5rem;
-  text-align: center;
-  padding: 2.5rem 1.25rem;
-}
-
-.pendiente code {
-  font-size: 0.85rem;
-  color: var(--tinta-suave);
-}
-
-/* --- Identidad de la sesión ------------------------------------------- */
-
-.identidad {
-  display: flex;
-  align-items: baseline;
-  gap: 0.75rem;
-  margin: -0.5rem 0 1rem;
-  font-size: 0.9rem;
-}
-
-.enlace {
-  background: none;
-  border: 0;
-  padding: 0;
-  font: inherit;
-  color: var(--acento);
-  cursor: pointer;
-  text-decoration: underline;
-}
-
-.error {
-  color: #b91c1c;
-  margin: 0;
-}
-
-/* --- Formulario de ingreso -------------------------------------------- */
-
-.formulario {
-  display: grid;
-  gap: 1rem;
-  max-width: 22rem;
-  /* En el celular ocupa todo el ancho; en una pantalla grande queda centrado en
-   * vez de pegado a la izquierda, que es como se veía antes. */
-  margin-inline: auto;
-}
-
-.formulario h2 {
-  margin: 0;
-  font-size: 1.1rem;
-}
-
-.formulario label {
-  display: grid;
-  gap: 0.35rem;
-  font-size: 0.9rem;
-  color: var(--tinta-suave);
-}
-
-.formulario input {
-  font: inherit;
-  padding: 0.6rem 0.7rem;
-  border: 1px solid var(--borde);
-  border-radius: 0.5rem;
-  background: var(--papel);
-  color: var(--tinta);
-}
-
-.formulario button {
-  font: inherit;
-  font-weight: 600;
-  padding: 0.7rem;
-  border: 0;
-  border-radius: 0.5rem;
+/* El botón principal: lleno, del color del acento. Es el que va si no se dice nada. */
+button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--e2);
+  min-height: var(--toque);
+  padding: var(--e2) var(--e4);
+  border: 1px solid transparent;
+  border-radius: var(--radio-chico);
   background: var(--acento);
   color: #fff;
+  font: inherit;
+  font-weight: 600;
   cursor: pointer;
+  transition: background-color 0.15s;
 }
+button:hover:not(:disabled) { background: var(--acento-hover); }
+button:disabled { opacity: 0.5; cursor: default; }
+button[aria-pressed='true'] { outline: 3px solid var(--tinta); outline-offset: 1px; }
 
-.formulario button:disabled { opacity: 0.6; cursor: default; }
+/* El secundario: con borde, para la segunda acción de una tarjeta. */
+.secundario {
+  background: var(--superficie);
+  color: var(--tinta);
+  border-color: var(--borde-fuerte);
+}
+.secundario:hover:not(:disabled) { background: var(--superficie-hundida); }
 
-/* --- El tablero -------------------------------------------------------- */
-
-.contador { margin: 0 0 1rem; font-size: 0.9rem; }
-
-.filas { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.6rem; }
-
-.fila a {
-  display: grid;
-  gap: 0.15rem;
-  padding: 0.9rem 1rem;
-  background: var(--tarjeta);
-  border: 1px solid var(--borde);
-  border-radius: 0.75rem;
-  color: inherit;
+/* La acción de texto: para lo que se hace poco ("Deshacer", "Cancelar"). Mide lo mismo que un botón,
+ * aunque no lo parezca: el área que se toca es la del botón entero. */
+.enlace {
+  min-height: var(--toque);
+  padding: var(--e2) var(--e1);
+  background: none;
+  color: var(--acento);
+  font-weight: 500;
   text-decoration: none;
 }
+.enlace:hover:not(:disabled) { background: none; text-decoration: underline; color: var(--acento-hover); }
 
-/* Se lee parado, de un vistazo: la patente es lo único grande. */
-.patente {
-  font-size: 1.35rem;
-  font-weight: 700;
-  letter-spacing: 0.02em;
-}
-
-.vehiculo { font-size: 0.95rem; }
-.cliente { font-size: 0.9rem; color: var(--tinta-suave); }
-
-.pie {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 0.75rem;
-  margin-top: 0.4rem;
-  font-size: 0.85rem;
-}
-
-.numero { color: var(--tinta-suave); }
-.monto { margin-left: auto; font-size: 1rem; }
-
-/* --- Importar facturas ------------------------------------------------- */
-
-.navegacion { display: flex; flex-wrap: wrap; gap: 0.4rem 1rem; }
-
-.importar { display: grid; gap: 1rem; }
-.importar h2 { margin: 0; font-size: 1.1rem; }
-.importar p { margin: 0; }
-
-.campo {
-  display: grid;
-  gap: 0.35rem;
-  font-size: 0.9rem;
-  color: var(--tinta-suave);
-}
-
-.campo input {
-  font: inherit;
-  padding: 0.6rem 0.7rem;
-  border: 1px solid var(--borde);
-  border-radius: 0.5rem;
-  background: var(--papel);
+/* Los campos: todos iguales, todos tocables. */
+input:not([type=radio]):not([type=checkbox]):not([type=file]), select, textarea {
+  min-height: var(--toque);
+  padding: var(--e2) var(--e3);
+  border: 1px solid var(--borde-fuerte);
+  border-radius: var(--radio-chico);
+  background: var(--superficie);
   color: var(--tinta);
-  min-width: 0;
-}
-
-.resumen { display: grid; gap: 0.75rem; }
-
-.resumen button {
   font: inherit;
-  font-weight: 600;
-  padding: 0.7rem;
-  border: 0;
-  border-radius: 0.5rem;
-  background: var(--acento);
-  color: #fff;
-  cursor: pointer;
+  max-width: 100%;
+}
+textarea { min-height: auto; }
+input:focus, select:focus, textarea:focus { outline: none; border-color: var(--acento); box-shadow: 0 0 0 3px var(--acento-suave); }
+input[type=file] { min-height: var(--toque); padding: var(--e2) 0; font: inherit; max-width: 100%; }
+input[type=file]::file-selector-button {
+  margin-right: var(--e3); padding: var(--e2) var(--e4); border: 1px solid var(--borde-fuerte); border-radius: var(--radio-chico);
+  background: var(--superficie); color: var(--tinta); font: inherit; font-weight: 600; cursor: pointer;
+}
+input[type=radio], input[type=checkbox] { width: 1.15rem; height: 1.15rem; accent-color: var(--acento); }
+
+details summary { cursor: pointer; color: var(--acento); font-weight: 500; min-height: var(--toque); display: flex; align-items: center; }
+
+.apagado { color: var(--tinta-suave); }
+.error { color: var(--rojo-texto); margin: 0; }
+
+/* --- 3. El marco ------------------------------------------------------------------------------ */
+
+.app { min-height: 100vh; }
+
+.marca {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--e3);
+  min-height: var(--toque);
+  color: var(--tinta);
+  font-weight: 700;
+  font-size: 1.0625rem;
+  letter-spacing: -0.01em;
+  text-decoration: none;
+}
+.marca:hover { color: var(--tinta); }
+.marca-luces { display: inline-flex; flex-direction: column; gap: 2px; padding: 4px; border-radius: 6px; background: var(--tinta); }
+.marca-luces i { display: block; width: 6px; height: 6px; border-radius: 50%; }
+.marca-luces i:nth-child(1) { background: #ef4444; }
+.marca-luces i:nth-child(2) { background: #f59e0b; }
+.marca-luces i:nth-child(3) { background: #22c55e; }
+
+.icono { flex: none; }
+
+/* En el celular: una barra arriba con la marca, y las secciones abajo, al alcance del pulgar. */
+.lateral { display: none; }
+
+.barra-superior {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: var(--e2) var(--e4);
+  background: color-mix(in srgb, var(--superficie) 92%, transparent);
+  backdrop-filter: blur(8px);
+  border-bottom: 1px solid var(--borde);
 }
 
-.resumen button:disabled { opacity: 0.6; cursor: default; }
+.contenido {
+  max-width: 64rem;
+  margin: 0 auto;
+  padding: var(--e5) var(--e4) calc(var(--e8) + 4.5rem);
+}
 
-.problemas h3 { margin: 0 0 0.5rem; font-size: 1rem; }
-.problemas ul { margin: 0; padding-left: 1.2rem; display: grid; gap: 0.3rem; font-size: 0.9rem; }
+.barra-inferior {
+  position: fixed;
+  inset: auto 0 0 0;
+  z-index: 10;
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  padding: var(--e1) var(--e2) calc(var(--e1) + env(safe-area-inset-bottom));
+  background: var(--superficie);
+  border-top: 1px solid var(--borde);
+}
+.inferior-item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  min-height: 3.25rem;
+  border-radius: var(--radio-chico);
+  color: var(--tinta-suave);
+  font-size: var(--t-mini);
+  font-weight: 500;
+  text-decoration: none;
+}
+.inferior-item[aria-current='page'] { color: var(--acento); font-weight: 650; }
+.inferior-item[aria-current='page'] .icono { stroke-width: 2.2; }
 
-/* Revisar notas de crédito y débito. */
-.revisar { display: grid; gap: 1.25rem; }
-.revisar h2 { margin: 0; font-size: 1.1rem; }
-.revisar h3 { margin: 0 0 0.6rem; font-size: 1rem; }
-.revisar section { display: grid; gap: 0.6rem; }
-.nota p { margin: 0 0 0.5rem; }
-.opciones, .notas { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.5rem; font-size: 0.9rem; }
-.opciones li { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
-.opciones button, .nota > button { margin-left: auto; padding: 0.4rem 0.8rem; border: 0; border-radius: 6px; background: var(--acento); color: #fff; font: inherit; cursor: pointer; }
-.nota > button { margin-left: 0; }
-.opciones button:disabled, .nota > button:disabled { opacity: 0.6; cursor: default; }
+/* Las pestañas de una sección (Cobranzas, Órdenes, Revisar…). En el celular se desplazan de costado. */
+.pestanas {
+  display: flex;
+  gap: var(--e1);
+  margin: 0 calc(-1 * var(--e4)) var(--e5);
+  padding: 0 var(--e4);
+  overflow-x: auto;
+  scrollbar-width: none;
+  border-bottom: 1px solid var(--borde);
+}
+.pestana {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--toque);
+  padding: 0 var(--e3);
+  border-bottom: 2px solid transparent;
+  margin-bottom: -1px;
+  color: var(--tinta-suave);
+  font-weight: 500;
+  white-space: nowrap;
+  text-decoration: none;
+}
+.pestana:hover { color: var(--tinta); }
+.pestana[aria-current='page'] { color: var(--tinta); border-bottom-color: var(--acento); font-weight: 650; }
+
+/* En la compu: barra lateral fija, y el contenido al lado. */
+@media (min-width: 60rem) {
+  .barra-superior, .barra-inferior { display: none; }
+
+  .lateral {
+    position: fixed;
+    inset: 0 auto 0 0;
+    width: var(--ancho-lateral);
+    display: flex;
+    flex-direction: column;
+    gap: var(--e6);
+    padding: var(--e5) var(--e3);
+    background: var(--superficie);
+    border-right: 1px solid var(--borde);
+  }
+  .lateral .marca { padding: 0 var(--e2); }
+  .lateral-nav { display: grid; gap: 2px; }
+  .lateral-item {
+    display: flex;
+    align-items: center;
+    gap: var(--e3);
+    min-height: var(--toque);
+    padding: 0 var(--e3);
+    border-radius: var(--radio-chico);
+    color: var(--tinta-suave);
+    font-weight: 500;
+    text-decoration: none;
+  }
+  .lateral-item:hover { background: var(--fondo); color: var(--tinta); }
+  .lateral-item[aria-current='page'] { background: var(--acento-suave); color: var(--acento); font-weight: 650; }
+  .lateral-usuario {
+    margin-top: auto;
+    display: grid;
+    gap: var(--e1);
+    padding: var(--e3) var(--e2) 0;
+    border-top: 1px solid var(--borde);
+    font-size: var(--t-chico);
+  }
+  .lateral-usuario .enlace { justify-self: start; }
+  .lateral-email { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--tinta-suave); }
+
+  .contenido { margin-left: var(--ancho-lateral); max-width: none; padding: var(--e8) clamp(var(--e6), 4vw, 3.5rem); }
+  .contenido > :not(.pestanas) { max-width: 60rem; }
+  .pestanas { margin: 0 0 var(--e6); padding: 0; }
+}
+
+/* Antes de entrar: la marca y el formulario, centrados. */
+.afuera {
+  min-height: 100vh;
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: var(--e6);
+  padding: var(--e6) var(--e4);
+}
+.afuera > .tarjeta, .afuera > form { width: min(100%, 24rem); }
+
+/* --- 4. Componentes --------------------------------------------------------------------------- */
+
+.tarjeta {
+  background: var(--superficie);
+  border: 1px solid var(--borde);
+  border-radius: var(--radio);
+  padding: var(--e5);
+  box-shadow: var(--sombra);
+}
+
+/* Las pantallas: el título arriba, y debajo las secciones separadas con aire. */
+.hoy, .cobranzas, .ordenes, .revisar, .retenciones, .plata, .importar { display: grid; gap: var(--e6); }
+.hoy section, .hoy details, .cobranzas section, .ordenes section, .ordenes details, .revisar section,
+.plata section { display: grid; gap: var(--e3); }
+
+.aviso-roto { display: grid; gap: var(--e3); border-left: 4px solid var(--rojo); }
+.aviso-roto button { justify-self: start; }
+
+.pendiente { display: grid; gap: var(--e2); text-align: center; padding: 2.5rem var(--e5); }
+.pendiente code { font-size: var(--t-chico); color: var(--tinta-suave); }
+
+/* --- 5. Cada pantalla ------------------------------------------------------------------------- */
+
+/* Entrar. */
+.formulario { display: grid; gap: var(--e4); }
+.formulario h2 { font-size: var(--t-sub); }
+.formulario label, .campo { display: grid; gap: var(--e1); font-size: var(--t-chico); font-weight: 500; color: var(--tinta-suave); }
+.campo input { min-width: 0; }
+
+/* El tablero de presupuestos. */
+.contador { margin: 0 0 var(--e4); font-size: var(--t-chico); }
+.filas { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--e3); }
+.fila a {
+  display: grid;
+  gap: 2px;
+  padding: var(--e4) var(--e5);
+  background: var(--superficie);
+  border: 1px solid var(--borde);
+  border-radius: var(--radio);
+  box-shadow: var(--sombra);
+  color: inherit;
+  text-decoration: none;
+  transition: border-color 0.15s;
+}
+.fila a:hover { border-color: var(--borde-fuerte); color: inherit; }
+
+/* La patente es lo que el taller busca: lo único grande. */
+.patente { font-size: var(--t-sub); font-weight: 700; letter-spacing: 0.02em; }
+.vehiculo { font-size: var(--t-chico); font-weight: 600; text-transform: uppercase; letter-spacing: 0.02em; }
+.cliente { font-size: var(--t-chico); color: var(--tinta-suave); }
+.pie { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--e3); margin-top: var(--e2); font-size: var(--t-chico); }
+.numero { color: var(--tinta-suave); }
+.monto { margin-left: auto; font-size: var(--t-base); font-weight: 600; font-variant-numeric: tabular-nums; }
+
+/* Importar. */
+.importar p { margin: 0; }
+.resumen { display: grid; gap: var(--e3); }
+.resumen button { justify-self: start; }
+.problemas h3 { margin: 0 0 var(--e2); }
+.problemas ul { margin: 0; padding-left: var(--e5); display: grid; gap: var(--e1); font-size: var(--t-chico); }
+
+/* Revisar. */
+.nota p { margin: 0 0 var(--e2); }
+.opciones, .notas { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--e2); font-size: var(--t-chico); }
+.opciones li { display: flex; flex-wrap: wrap; align-items: center; gap: var(--e2); }
+.opciones button { margin-left: auto; }
 .notas li { overflow-wrap: anywhere; }
-.notas .enlace { margin-left: 0.5rem; }
-.revisar-avisos { display: grid; gap: 0.6rem; }
-.revisar-avisos details { display: grid; gap: 0.6rem; }
-.nota .acciones { display: flex; flex-wrap: wrap; align-items: center; gap: 1rem; margin: 0.5rem 0 0; }
-.nota .acciones button:not(.enlace) { padding: 0.4rem 0.8rem; border: 0; border-radius: 6px; background: var(--acento); color: #fff; font: inherit; cursor: pointer; }
-.nota .acciones button:disabled { opacity: 0.6; cursor: default; }
-.nota .opciones input:not([type=radio]) { padding: 0.3rem; border: 1px solid var(--borde); border-radius: 6px; font: inherit; background: var(--papel); color: var(--tinta); max-width: 12rem; }
-.nota .opciones label { cursor: pointer; }
-details summary { cursor: pointer; color: var(--acento); margin-bottom: 0.5rem; }
+.notas .enlace { margin-left: var(--e2); }
+.revisar-avisos, .revisar-avisos details { display: grid; gap: var(--e3); }
+.nota .acciones { display: flex; flex-wrap: wrap; align-items: center; gap: var(--e3); margin: var(--e2) 0 0; }
+.nota .opciones input:not([type=radio]) { max-width: 12rem; }
+.nota .opciones label { cursor: pointer; display: inline-flex; align-items: center; gap: var(--e2); min-height: var(--toque); }
 
-/* --- Órdenes de trabajo ------------------------------------------------ */
-
-.ordenes { display: grid; gap: 1.25rem; }
-.ordenes section { display: grid; gap: 0.6rem; }
-.ordenes h3 { margin: 0; font-size: 1rem; }
-.orden p { margin: 0.2rem 0; }
-.orden-encabezado { display: flex; flex-wrap: wrap; gap: 0.4rem; align-items: baseline; }
-.orden .acciones { display: flex; gap: 1rem; }
-/* El color dice cuán urgente es; el texto lo dice igual, para quien no distingue colores. */
-.orden-por_vencer { border-left: 4px solid #d97706; }
-.orden-vencida { border-left: 4px solid #dc2626; }
+/* Órdenes de trabajo. El color dice cuán urgente es; el texto lo dice igual, para quien no distingue colores. */
+.orden { display: grid; gap: var(--e1); }
+.orden p { margin: 0; }
+.orden-encabezado { display: flex; flex-wrap: wrap; gap: var(--e2); align-items: baseline; }
+.orden .acciones { display: flex; flex-wrap: wrap; align-items: center; gap: var(--e2) var(--e3); margin-top: var(--e2); }
+.orden-por_vencer { border-left: 4px solid var(--ambar); }
+.orden-vencida { border-left: 4px solid var(--rojo); }
 .orden-anulada, .orden-facturada, .orden-cerrada, .orden-descartada { opacity: 0.75; }
-.ordenes details { display: grid; gap: 0.6rem; }
-/* Para confirmar (RF-1014): lo primero que se ve, distinto de lo que ya cuenta para los avisos. */
 .para-confirmar .orden { border-left: 4px dashed var(--acento); }
-.orden .acciones { flex-wrap: wrap; align-items: center; }
-.orden .acciones select, .orden .acciones input { padding: 0.3rem; border: 1px solid var(--borde); border-radius: 6px; font: inherit; background: var(--papel); color: var(--tinta); }
-.orden .acciones button:not(.enlace) { padding: 0.4rem 0.8rem; border: 0; border-radius: 6px; background: var(--acento); color: #fff; font: inherit; cursor: pointer; }
-.orden .acciones button:disabled { opacity: 0.6; cursor: default; }
-
-/* Mandar la factura (spec 016): los archivos de la orden y en qué anda el borrador. */
-.mandar { display: grid; gap: 0.25rem; margin-top: 0.4rem; padding-top: 0.4rem; border-top: 1px dashed var(--borde); }
-.mandar-estado { font-weight: 600; }
-.mandar-no_cierra .mandar-estado { color: #dc2626; }
-.mandar-borrador_listo .mandar-estado, .mandar-mandada .mandar-estado { color: #15803d; }
-.mandar-archivos { margin: 0; padding-left: 1.1rem; }
-.mandar-archivos li { margin: 0.1rem 0; }
-.mandar-archivos .enlace { margin-left: 0.6rem; }
-.subir { display: inline-block; padding: 0.35rem 0.7rem; border: 1px solid var(--acento); border-radius: 6px; color: var(--acento); cursor: pointer; }
-.subir input { display: none; }
-.subir.deshabilitado { opacity: 0.6; cursor: default; }
-
-/* --- Hoy (spec 011 de semaforo-base) ------------------------------------ */
-
-.hoy { display: grid; gap: 1.25rem; }
-.hoy h2 { margin: 0; font-size: 1.1rem; }
-.hoy h3 { margin: 0; font-size: 1rem; }
-.hoy section, .hoy details { display: grid; gap: 0.6rem; }
-.auto p { margin: 0.2rem 0; }
-.auto-encabezado { display: flex; flex-wrap: wrap; gap: 0.4rem; align-items: baseline; }
-/* Botones grandes: se tocan parado al lado del auto, con una mano. */
-.auto .acciones { display: flex; flex-wrap: wrap; gap: 0.6rem; align-items: center; margin-top: 0.5rem; }
-.auto .acciones button:not(.enlace), .buscar button { padding: 0.55rem 0.9rem; border: 0; border-radius: 6px; background: var(--acento); color: #fff; font: inherit; cursor: pointer; }
-.auto .acciones button:disabled { opacity: 0.6; cursor: default; }
-.auto .acciones input, .buscar input { padding: 0.4rem; border: 1px solid var(--borde); border-radius: 6px; font: inherit; background: var(--papel); color: var(--tinta); }
-.dar-turno { display: inline-flex; gap: 0.4rem; align-items: center; }
-.whatsapp { display: inline-block; padding: 0.55rem 0.9rem; border-radius: 6px; background: #15803d; color: #fff; text-decoration: none; }
-.auto-recordar_turno, .auto-vino_al_turno { border-left: 4px solid #d97706; }
-.auto-dar_turno { border-left: 4px solid var(--acento); }
-.auto-retirar { border-left: 4px solid #15803d; }
-.buscar form { display: flex; gap: 0.5rem; }
-.buscar input { flex: 1; min-width: 0; }
-.plegado summary { color: var(--acento); cursor: pointer; font-size: 0.9rem; }
-.plegado[open] { display: grid; gap: 0.4rem; }
-.auto-linea { margin: 0; display: flex; flex-wrap: wrap; gap: 0.4rem; align-items: baseline; padding: 0 0.25rem; }
-
-/* --- El pago de la factura de una orden (fase 2) ------------------------ */
-
-.orden .pago { font-size: 0.95rem; }
-.pago-pagada, .pago-pagada_por_siniestro { color: #15803d; font-weight: 600; }
-.pago-pago_parcial, .pago-sin_importe { color: #b45309; }
+.orden.urgencia-roja { border-left: 4px solid var(--rojo); background: var(--rojo-fondo); }
+.orden.urgencia-naranja { border-left: 4px solid var(--naranja); background: var(--naranja-fondo); }
+.orden.urgencia-amarilla { border-left: 4px solid var(--amarillo); background: var(--amarillo-fondo); }
+.orden .pago { font-size: var(--t-chico); }
+.pago-pagada, .pago-pagada_por_siniestro { color: var(--verde-texto); font-weight: 600; }
+.pago-pago_parcial, .pago-sin_importe { color: var(--ambar-texto); }
 .pago-aprobada, .pago-recibida { color: var(--acento); }
 
-/* --- Retenciones (spec 014 de semaforo-base) ---------------------------- */
+/* Mandar la factura (spec 016). */
+.mandar { display: grid; gap: var(--e1); margin-top: var(--e2); padding-top: var(--e2); border-top: 1px dashed var(--borde); }
+.mandar-estado { font-weight: 600; }
+.mandar-no_cierra .mandar-estado { color: var(--rojo-texto); }
+.mandar-borrador_listo .mandar-estado, .mandar-mandada .mandar-estado { color: var(--verde-texto); }
+.mandar-archivos { margin: 0; padding-left: var(--e5); }
+.mandar-archivos li { margin: 2px 0; }
+.mandar-archivos .enlace { margin-left: var(--e2); }
+.subir {
+  display: inline-flex; align-items: center; min-height: var(--toque); padding: 0 var(--e4);
+  border: 1px solid var(--borde-fuerte); border-radius: var(--radio-chico); background: var(--superficie);
+  color: var(--tinta); font-weight: 600; cursor: pointer;
+}
+.subir input { display: none; }
+.subir.deshabilitado { opacity: 0.5; cursor: default; }
 
-.retenciones { display: grid; gap: 1.25rem; }
-.retenciones h2 { margin: 0; font-size: 1.1rem; }
-.retenciones h3 { margin: 0 0 0.6rem; font-size: 1rem; }
-.retenciones select { padding: 0.4rem; border: 1px solid var(--borde); border-radius: 6px; font: inherit; background: var(--papel); color: var(--tinta); }
-.resumen-retenciones p { margin: 0.2rem 0; }
-.por-impuesto { list-style: none; margin: 0.6rem 0; padding: 0; display: flex; flex-wrap: wrap; gap: 0.4rem 1.25rem; }
-.retencion { padding: 0.75rem 1rem; }
-.retencion-linea { margin: 0.15rem 0; display: flex; flex-wrap: wrap; gap: 0.4rem; align-items: baseline; font-size: 0.9rem; }
-.retenciones button { padding: 0.55rem 0.9rem; border: 0; border-radius: 6px; background: var(--acento); color: #fff; font: inherit; cursor: pointer; }
-.retenciones button:disabled { opacity: 0.6; cursor: default; }
+/* Hoy. */
+.auto { display: grid; gap: var(--e1); }
+.auto p { margin: 0; }
+.auto-encabezado { display: flex; flex-wrap: wrap; gap: var(--e2); align-items: baseline; }
+.auto .acciones { display: flex; flex-wrap: wrap; gap: var(--e2); align-items: center; margin-top: var(--e3); }
+.dar-turno { display: inline-flex; gap: var(--e2); align-items: center; }
+.whatsapp {
+  display: inline-flex; align-items: center; min-height: var(--toque); padding: 0 var(--e4);
+  border-radius: var(--radio-chico); background: var(--verde-texto); color: #fff; font-weight: 600; text-decoration: none;
+}
+.whatsapp:hover { background: #166534; color: #fff; }
+.auto-recordar_turno, .auto-vino_al_turno { border-left: 4px solid var(--ambar); }
+.auto-dar_turno { border-left: 4px solid var(--acento); }
+.auto-retirar { border-left: 4px solid var(--verde); }
+.buscar form { display: flex; gap: var(--e2); }
+.buscar input { flex: 1; min-width: 0; }
+.plegado summary { font-size: var(--t-chico); }
+.plegado[open] { display: grid; gap: var(--e2); }
+.auto-linea { margin: 0; display: flex; flex-wrap: wrap; gap: var(--e2); align-items: baseline; padding: 0 var(--e1); }
 
-/* --- Cobranzas (fase 3 de la spec 005 de semaforo-base) --------------- */
+/* El cuadro de Hoy: una línea por orden que falta facturar, que lleva a Órdenes. */
+.ordenes-en-hoy { display: grid; gap: var(--e2); }
+.orden-que-falta {
+  display: flex; flex-direction: column; gap: 2px; padding: var(--e3) var(--e4);
+  border-radius: var(--radio-chico); border-left: 4px solid; color: var(--tinta); text-decoration: none;
+}
+.orden-que-falta:hover { color: var(--tinta); filter: brightness(0.98); }
+.orden-que-falta .cuando { font-weight: 650; font-size: var(--t-chico); }
+.orden-que-falta .patente { margin-left: var(--e2); font-size: var(--t-base); }
+.orden-que-falta.urgencia-roja { border-left-color: var(--rojo); background: var(--rojo-fondo); }
+.orden-que-falta.urgencia-roja .cuando { color: var(--rojo-texto); }
+.orden-que-falta.urgencia-naranja { border-left-color: var(--naranja); background: var(--naranja-fondo); }
+.orden-que-falta.urgencia-naranja .cuando { color: var(--naranja-texto); }
+.orden-que-falta.urgencia-amarilla { border-left-color: var(--amarillo); background: var(--amarillo-fondo); }
+.orden-que-falta.urgencia-amarilla .cuando { color: var(--amarillo-texto); }
 
-.cobranzas { display: grid; gap: 1.25rem; }
-.cobranzas h2 { margin: 0; font-size: 1.1rem; }
-.cobranzas h3 { margin: 0; font-size: 1rem; }
-.cobranzas section { display: grid; gap: 0.75rem; }
-.cobranzas p { margin: 0.2rem 0; }
-.cifra-principal { font-size: 1.25rem; }
-.resumen-cobranzas .estados { list-style: none; margin: 0.5rem 0; padding: 0; display: grid; gap: 0.6rem; }
-.resumen-cobranzas .estados li { display: grid; grid-template-columns: 1fr auto; gap: 0 0.75rem; padding-left: 0.6rem; border-left: 4px solid var(--borde); }
-.estado-explicacion { grid-column: 1 / -1; font-size: 0.85rem; }
-.estado-importe { font-weight: 600; text-align: right; }
+/* Retenciones. */
+.resumen-retenciones { display: grid; gap: var(--e2); }
+.por-impuesto { list-style: none; margin: var(--e2) 0; padding: 0; display: flex; flex-wrap: wrap; gap: var(--e2) var(--e5); }
+.retencion { padding: var(--e3) var(--e4); }
+.retencion-linea { margin: 2px 0; display: flex; flex-wrap: wrap; gap: var(--e2); align-items: baseline; font-size: var(--t-chico); }
+
+/* Cobranzas. */
+.cobranzas p { margin: 0; }
+.cifra-principal { font-size: var(--t-sub); }
+.cifra-principal strong { font-size: var(--t-titulo); letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+.resumen-cobranzas { display: grid; gap: var(--e3); }
+.resumen-cobranzas .estados { list-style: none; margin: var(--e2) 0; padding: 0; display: grid; gap: var(--e3); }
+.resumen-cobranzas .estados li { display: grid; grid-template-columns: 1fr auto; gap: 0 var(--e3); padding-left: var(--e3); border-left: 4px solid var(--borde); }
+.estado-explicacion { grid-column: 1 / -1; font-size: var(--t-chico); }
+.estado-importe { font-weight: 600; text-align: right; font-variant-numeric: tabular-nums; }
 /* El color dice qué hay que hacer; el nombre del estado lo dice igual, para quien no distingue colores. */
-.estados .estado-a_reclamar, .factura-cobranza.estado-a_reclamar { border-left-color: #dc2626; }
+.estados .estado-a_reclamar, .factura-cobranza.estado-a_reclamar { border-left-color: var(--rojo); }
 .estados .estado-en_curso, .estados .estado-aprobada, .factura-cobranza.estado-en_curso, .factura-cobranza.estado-aprobada { border-left-color: var(--acento); }
-.estados .estado-pago_no_visible, .estados .estado-sin_evidencia, .factura-cobranza.estado-pago_no_visible, .factura-cobranza.estado-sin_evidencia { border-left-color: #d97706; }
-.estados .estado-cobrada, .estados .estado-pagada_sin_importe, .factura-cobranza.estado-cobrada, .factura-cobranza.estado-pagada_sin_importe { border-left-color: #15803d; }
-.compania-cobranza { display: grid; gap: 0.25rem; }
-.compania-cobranza.con-reclamo { border-left: 4px solid #dc2626; }
-.compania-encabezado { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0.4rem; align-items: baseline; }
-.monto-reclamar { color: #b91c1c; font-weight: 600; }
-.compania-linea { display: flex; flex-wrap: wrap; gap: 0.3rem; font-size: 0.9rem; }
-.compania-montos { font-size: 0.9rem; }
+.estados .estado-pago_no_visible, .estados .estado-sin_evidencia, .factura-cobranza.estado-pago_no_visible, .factura-cobranza.estado-sin_evidencia { border-left-color: var(--ambar); }
+.estados .estado-cobrada, .estados .estado-pagada_sin_importe, .factura-cobranza.estado-cobrada, .factura-cobranza.estado-pagada_sin_importe { border-left-color: var(--verde); }
+.compania-cobranza { display: grid; gap: var(--e1); }
+.compania-cobranza.con-reclamo { border-left: 4px solid var(--rojo); }
+.compania-encabezado { display: flex; flex-wrap: wrap; justify-content: space-between; gap: var(--e2); align-items: baseline; }
+.compania-encabezado strong { font-size: var(--t-sub); }
+.monto-reclamar { color: var(--rojo-texto); font-weight: 650; font-variant-numeric: tabular-nums; }
+.compania-linea { display: flex; flex-wrap: wrap; gap: var(--e1); font-size: var(--t-chico); }
+.compania-montos { font-size: var(--t-chico); }
 /* Un bloque y no flex: ::first-letter no se aplica a un contenedor flex. */
 .compania-montos::first-letter { text-transform: uppercase; }
-.que-hacer { margin: 0.3rem 0; padding-left: 1.2rem; font-size: 0.9rem; }
-.facturas-cobranza { display: grid; gap: 0.6rem; margin-top: 0.4rem; }
-.factura-cobranza { list-style: none; padding: 0.4rem 0.6rem; border-left: 4px solid var(--borde); background: var(--papel); border-radius: 4px; }
-.factura-linea { display: flex; flex-wrap: wrap; gap: 0.4rem; align-items: baseline; font-size: 0.9rem; }
+.compania-cobranza > .enlace { justify-self: start; }
+.que-hacer { margin: var(--e1) 0; padding-left: var(--e5); font-size: var(--t-chico); }
+.facturas-cobranza { display: grid; gap: var(--e2); margin-top: var(--e2); }
+.factura-cobranza { list-style: none; padding: var(--e2) var(--e3); border-left: 4px solid var(--borde); background: var(--superficie-hundida); border-radius: var(--radio-chico); }
+.factura-linea { display: flex; flex-wrap: wrap; gap: var(--e2); align-items: baseline; font-size: var(--t-chico); }
 .factura-linea .monto { margin-left: auto; }
-.reclamo { display: grid; gap: 0.4rem; }
-.reclamo button { justify-self: start; padding: 0.55rem 0.9rem; border: 0; border-radius: 6px; background: var(--acento); color: #fff; font: inherit; cursor: pointer; }
-.reclamo textarea { width: 100%; font: inherit; font-size: 0.85rem; border: 1px solid var(--borde); border-radius: 6px; padding: 0.4rem; }
+.reclamo { display: grid; gap: var(--e2); }
+.reclamo button { justify-self: start; }
+.reclamo textarea { width: 100%; font-size: var(--t-chico); }
 
-/* --- La plata del taller y la plata de los particulares (spec 013 de semaforo-base) --- */
-
-.plata { display: grid; gap: 1.25rem; }
-.plata h2 { margin: 0; font-size: 1.1rem; }
-.plata h3 { margin: 0 0 0.5rem; font-size: 1rem; }
-.plata section { display: grid; gap: 0.5rem; }
-.plata p { margin: 0.2rem 0; }
-.plata select { padding: 0.4rem; border: 1px solid var(--borde); border-radius: 6px; font: inherit; background: var(--papel); color: var(--tinta); max-width: 100%; }
-.plata button { padding: 0.55rem 0.9rem; border: 0; border-radius: 6px; background: var(--acento); color: #fff; font: inherit; cursor: pointer; }
-.plata button:disabled { opacity: 0.6; cursor: default; }
-/* Cada renglón: qué es a la izquierda, cuánto a la derecha. */
-.plata-renglones, .plata-proveedores { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.5rem; }
-.plata-renglones li, .plata-proveedores li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0.2rem 0.75rem; align-items: baseline; }
+/* La plata del taller y la de los particulares (spec 013). Cada renglón: qué es a la izquierda, cuánto a la derecha. */
+.plata h3 { margin: 0 0 var(--e2); }
+.plata p { margin: 0; }
+.plata-renglones, .plata-proveedores { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--e2); }
+.plata-renglones li, .plata-proveedores li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px var(--e3); align-items: baseline; }
 .plata-renglones li > :first-child, .plata-proveedores li > :first-child { flex: 1 1 12rem; min-width: 0; }
-.plata-aparte { font-size: 0.9rem; padding-left: 0.75rem; }
-.plata-proveedores { font-size: 0.9rem; margin-top: 0.5rem; }
-.plata-rubro summary { display: flex; justify-content: space-between; gap: 0.75rem; cursor: pointer; }
+.plata-aparte { font-size: var(--t-chico); padding-left: var(--e3); }
+.plata-proveedores { font-size: var(--t-chico); margin-top: var(--e2); }
+.plata-rubro summary { display: flex; justify-content: space-between; gap: var(--e3); }
 
 /* En Hoy: la pregunta de la plata y quién debe. */
-.plata-pregunta { border-left: 4px solid #7c3aed; }
-.plata-deuda { border-left: 4px solid #dc2626; }
-.auto .acciones button[aria-pressed='true'] { outline: 3px solid var(--tinta); outline-offset: 1px; }
-.plata-formulario { display: grid; gap: 0.6rem; margin-top: 0.6rem; }
-.anotar-deuda[open] { gap: 0.6rem; }
-.anotar-deuda .buscar-presupuesto { display: flex; gap: 0.5rem; }
-.anotar-deuda .buscar-presupuesto input { flex: 1; min-width: 0; padding: 0.4rem; border: 1px solid var(--borde); border-radius: 6px; font: inherit; background: var(--papel); color: var(--tinta); }
-.anotar-deuda .buscar-presupuesto button, .boton { padding: 0.55rem 0.9rem; border: 0; border-radius: 6px; background: var(--acento); color: #fff; font: inherit; cursor: pointer; }
-.boton:disabled { opacity: 0.6; cursor: default; }
+.plata-pregunta { border-left: 4px solid var(--violeta); }
+.plata-deuda { border-left: 4px solid var(--rojo); }
+.plata-formulario { display: grid; gap: var(--e3); margin-top: var(--e3); }
+.anotar-deuda[open] { gap: var(--e3); }
+.anotar-deuda .buscar-presupuesto { display: flex; gap: var(--e2); }
+.anotar-deuda .buscar-presupuesto input { flex: 1; min-width: 0; }
 
-/* --- ARCA atrasado (enmienda 2027 de la spec 013) ------------------------ */
+/* ARCA atrasado (enmienda 2027 de la spec 013). */
+.aviso-arca { border-left: 4px solid var(--ambar); }
+.aviso-arca p { margin: 0 0 var(--e1); }
 
-.aviso-arca { border-left: 4px solid #b45309; }
-.aviso-arca p { margin: 0 0 0.25rem; }
+/* Anotar un cobro que se vio fuera del mail. */
+.cobro-anotado { gap: var(--e2); }
+.anotar-cobro { display: flex; flex-direction: column; gap: var(--e3); margin: var(--e2) 0 var(--e1); padding: var(--e3); border: 1px solid var(--borde); border-radius: var(--radio-chico); background: var(--superficie); }
+.anotar-cobro label { display: flex; flex-direction: column; gap: var(--e1); font-size: var(--t-chico); font-weight: 500; }
+.anotar-cobro .acciones { display: flex; align-items: center; gap: var(--e3); margin: var(--e1) 0 0; }
 
-/* --- Anotar un cobro que se vio fuera del mail (cobro_conciliado) -------- */
+/* Bajar los pendientes en Excel (spec 018). */
+.bajar-pendientes { display: grid; gap: var(--e2); justify-items: start; }
+.bajar-pendientes p { margin: 0; }
 
-.cobro-anotado { gap: 0.4rem; }
-.anotar-cobro { display: flex; flex-direction: column; gap: 0.4rem; margin: 0.5rem 0 0.2rem; padding: 0.6rem; border: 1px solid var(--borde); border-radius: 6px; }
-.anotar-cobro label { display: flex; flex-direction: column; gap: 0.2rem; font-size: 0.9rem; }
-.anotar-cobro input, .anotar-cobro select { padding: 0.4rem; border: 1px solid var(--borde); border-radius: 6px; font: inherit; background: var(--papel); color: var(--tinta); }
-.anotar-cobro .acciones { display: flex; align-items: center; gap: 0.8rem; margin: 0.2rem 0 0; }
-.anotar-cobro .acciones button:not(.enlace) { padding: 0.45rem 0.9rem; border: 0; border-radius: 6px; background: var(--acento); color: #fff; font: inherit; cursor: pointer; }
-.anotar-cobro .acciones button:disabled { opacity: 0.6; cursor: default; }
+/* --- Números destacados y gráficos (Cobrar) --------------------------------------------------------
+ * Los colores de los gráficos salen de la skill dataviz y pasaron su validador de daltonismo (verde, azul y
+ * rojo, en ese orden, bien separados). El gris de "no se sabe" es de contexto: no carga identidad solo,
+ * siempre va con su nombre en la leyenda, y la lista de compañías tiene los mismos montos. */
 
-/* Urgencia de una orden sin factura (RF-1015): rojo en 7 días o menos, naranja hasta 30, amarillo hasta 60. */
-.orden.urgencia-roja { border-left: 6px solid #dc2626; background: #fef2f2; }
-.orden.urgencia-naranja { border-left: 6px solid #ea580c; background: #fff7ed; }
-.orden.urgencia-amarilla { border-left: 6px solid #ca8a04; background: #fefce8; }
+:root {
+  --g-cobrado: #16a34a;
+  --g-esperando: #2563eb;
+  --g-reclamar: #dc2626;
+  --g-no_se_sabe: #a1a1aa;
+  --g-pista: #f4f4f5;
+}
 
-/* El cuadro de Hoy: una línea por orden, que lleva a Órdenes. */
-.ordenes-en-hoy { margin-bottom: 1rem; }
-.orden-que-falta { display: flex; flex-direction: column; gap: 0.1rem; padding: 0.6rem 0.8rem; margin: 0 0 0.5rem;
-  border-radius: 8px; border-left: 6px solid; color: var(--tinta); text-decoration: none; }
-.orden-que-falta .cuando { font-weight: 600; }
-.orden-que-falta .patente { margin-left: 0.4rem; }
-.orden-que-falta.urgencia-roja { border-left-color: #dc2626; background: #fef2f2; }
-.orden-que-falta.urgencia-roja .cuando { color: #b91c1c; }
-.orden-que-falta.urgencia-naranja { border-left-color: #ea580c; background: #fff7ed; }
-.orden-que-falta.urgencia-naranja .cuando { color: #c2410c; }
-.orden-que-falta.urgencia-amarilla { border-left-color: #ca8a04; background: #fefce8; }
-.orden-que-falta.urgencia-amarilla .cuando { color: #a16207; }
+.grupo-cobrado { --g: var(--g-cobrado); }
+.grupo-esperando { --g: var(--g-esperando); }
+.grupo-reclamar { --g: var(--g-reclamar); }
+.grupo-no_se_sabe { --g: var(--g-no_se_sabe); }
 
-/* --- Bajar los pendientes en Excel (spec 018) ------------------------------ */
+.muestra { display: inline-block; width: 0.625rem; height: 0.625rem; border-radius: 3px; background: var(--g); flex: none; }
 
-.bajar-pendientes { margin: 1rem 0; }
-.bajar-pendientes button { padding: 0.5rem 1rem; border: 0; border-radius: 6px; background: var(--acento); color: #fff; font: inherit; cursor: pointer; }
-.bajar-pendientes button:disabled { opacity: 0.6; cursor: default; }
-.bajar-pendientes p { margin: 0.3rem 0 0; }
+.numeros { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--e2); }
+.numero-tarjeta {
+  display: grid; gap: 2px; align-content: start; padding: var(--e4);
+  background: var(--superficie); border: 1px solid var(--borde); border-radius: var(--radio); box-shadow: var(--sombra);
+}
+.numero-tarjeta.principal { grid-column: 1 / -1; }
+/* En el celular, los números chicos van en renglones: qué es a la izquierda, cuánto a la derecha. */
+.numero-tarjeta:not(.principal) { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: 'etiqueta valor' 'nota valor'; align-items: center; column-gap: var(--e3); padding: var(--e3) var(--e4); }
+.numero-tarjeta:not(.principal) .numero-etiqueta { grid-area: etiqueta; }
+.numero-tarjeta:not(.principal) .numero-valor { grid-area: valor; font-size: var(--t-base); }
+.numero-tarjeta:not(.principal) .numero-nota { grid-area: nota; }
+.numero-etiqueta { display: inline-flex; align-items: center; gap: var(--e2); font-size: var(--t-chico); font-weight: 500; color: var(--tinta-suave); }
+.numero-valor { font-size: var(--t-sub); font-weight: 650; letter-spacing: -0.02em; line-height: 1.25; overflow-wrap: anywhere; }
+.numero-tarjeta.principal .numero-valor { font-size: 2.25rem; }
+.numero-nota { font-size: var(--t-mini); color: var(--tinta-suave); }
+
+.graficos { display: grid; gap: var(--e4); }
+.grafico { margin: 0; display: grid; gap: var(--e3); align-content: start; }
+.grafico figcaption { display: grid; gap: var(--e2); }
+.grafico > .enlace { justify-self: start; }
+.leyenda { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: var(--e1) var(--e4); font-size: var(--t-mini); color: var(--tinta-suave); }
+.leyenda li { display: inline-flex; align-items: center; gap: var(--e2); }
+
+.barras { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
+/* Cada fila es un botón: el nombre arriba en el celular, al costado en la compu. El área que se toca es
+ * la fila entera, mucho más grande que la barra. */
+.barra-fila {
+  width: 100%; display: grid; grid-template-columns: 1fr auto; grid-template-areas: 'nombre valor' 'pista pista';
+  gap: var(--e1) var(--e3); align-items: center; min-height: var(--toque); padding: var(--e2);
+  background: none; color: var(--tinta); font-weight: 400; text-align: left; border-radius: var(--radio-chico);
+}
+.barra-fila:hover:not(:disabled), .barra-fila:focus-visible { background: var(--superficie-hundida); }
+.barra-nombre { grid-area: nombre; font-size: var(--t-chico); font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.barra-valor { grid-area: valor; font-size: var(--t-chico); font-weight: 600; font-variant-numeric: tabular-nums; }
+/* La barra: segmentos separados por 2px del color de la superficie, punta redondeada de 4px, base recta. */
+.barra-pista { grid-area: pista; display: flex; gap: 2px; height: 0.875rem; }
+.barra-pista.completa { background: var(--g-pista); border-radius: 4px; overflow: hidden; }
+.barra-parte { background: var(--g); min-width: 2px; transition: filter 0.15s; }
+.barra-parte:last-child { border-radius: 0 4px 4px 0; }
+.barra-pista.completa .barra-parte:last-child { border-radius: 0; }
+.barra-fila:hover .barra-parte { filter: brightness(1.08); }
+.lectura { font-size: var(--t-chico); min-height: 2.6em; }
+
+@media (min-width: 40rem) {
+  .numeros { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--e3); }
+  .numero-tarjeta:not(.principal) { grid-template-columns: none; grid-template-areas: none; align-items: start; padding: var(--e4); }
+  .numero-tarjeta:not(.principal) .numero-etiqueta, .numero-tarjeta:not(.principal) .numero-valor, .numero-tarjeta:not(.principal) .numero-nota { grid-area: auto; }
+  .numero-tarjeta:not(.principal) .numero-valor { font-size: var(--t-sub); }
+  .numero-tarjeta.principal { grid-column: auto; }
+  .numero-tarjeta.principal .numero-valor { font-size: var(--t-titulo); }
+  .barra-fila { grid-template-columns: 10rem 1fr 4.5rem; grid-template-areas: 'nombre pista valor'; }
+  .barra-valor { text-align: right; }
+}
+@media (min-width: 75rem) {
+  .graficos { grid-template-columns: 1fr 1fr; }
+  .barra-fila { grid-template-columns: 8.5rem 1fr 4rem; }
+}
+
+/* Cobrar: el resumen plegado al final. */
+.resumen-cobranzas > summary { margin: calc(-1 * var(--e2)) 0; }
+.compania-cobranza > button { justify-self: start; margin-top: var(--e2); }
+.compania-cobranza { scroll-margin-top: 4.5rem; }
+
+/* Hoy: el resumen de arriba. Cada número es un botón que lleva a lo suyo. */
+.numero-accion { display: grid; justify-content: stretch; align-items: start; align-content: start; min-height: 0; padding: var(--e4); justify-items: start; text-align: left; color: var(--tinta); font-weight: 400; text-decoration: none; cursor: pointer; transition: border-color 0.15s, box-shadow 0.15s; }
+.numero-accion:hover:not(:disabled) { background: var(--superficie); border-color: var(--borde-fuerte); box-shadow: 0 2px 8px rgb(0 0 0 / 0.08); color: var(--tinta); }
+.resumen-hoy .numero-tarjeta:first-child { grid-column: auto; }
+.resumen-hoy .numero-valor { font-size: var(--t-titulo); }
+.hoy section[id] { scroll-margin-top: 4.5rem; }
+@media (max-width: 39.99rem) {
+  .resumen-hoy { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .resumen-hoy .numero-tarjeta { grid-template-columns: none; grid-template-areas: none; align-items: start; padding: var(--e3); }
+  .resumen-hoy .numero-tarjeta .numero-etiqueta, .resumen-hoy .numero-tarjeta .numero-valor, .resumen-hoy .numero-tarjeta .numero-nota { grid-area: auto; }
+}
