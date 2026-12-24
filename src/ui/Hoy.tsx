@@ -20,6 +20,7 @@ import { LoQueDeben, PreguntasDeLaPlata, usarPlata } from './PlataEnHoy'
 import { AvisoDeArca } from './AvisoDeArca'
 import { OrdenesEnHoy } from './OrdenesEnHoy'
 import { BajarPendientes } from './BajarPendientes'
+import { ResumenDeHoy } from './ResumenDeHoy'
 
 type Hacer = (accion: () => Promise<Resultado<null>>) => Promise<void>
 
@@ -58,19 +59,25 @@ export function Hoy() {
   return (
     <div className="hoy">
       <h2>Hoy</h2>
+      <ResumenDeHoy
+        paraHacer={preguntas.length}
+        enTaller={enTaller.length}
+        turnos={proximosTurnos.length}
+        ir={(id) => document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
+      />
       <AvisoDeArca />
       {fallo !== null && <p className="error">{textoDeFallo(fallo)}</p>}
       <OrdenesEnHoy />
       <Buscar autos={autos} ocupado={ocupado} hacer={hacer} />
       <PreguntasDeLaPlata estado={plata} />
 
-      <section>
+      <section id="para-hacer">
         <h3>Para hacer hoy ({preguntas.length})</h3>
         {preguntas.length === 0 && <p className="apagado">Nada pendiente con los autos.</p>}
         {preguntas.map(({ auto, pregunta }) => tarjeta(auto, pregunta))}
       </section>
 
-      <section>
+      <section id="en-el-taller">
         <h3>En el taller ({enTaller.length})</h3>
         {enTaller.length === 0 && <p className="apagado">Ningún auto anotado como adentro.</p>}
         {/* El que ya está arriba, en las preguntas, va en una línea: la tarjeta con sus botones es la de arriba. */}
@@ -86,7 +93,7 @@ export function Hoy() {
       </section>
 
       {proximosTurnos.length > 0 && (
-        <section>
+        <section id="turnos">
           <h3>Turnos de esta semana ({proximosTurnos.length})</h3>
           {proximosTurnos.map((a) => tarjeta(a))}
         </section>

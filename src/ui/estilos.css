@@ -509,3 +509,98 @@ details summary { cursor: pointer; color: var(--acento); font-weight: 500; min-h
 /* Bajar los pendientes en Excel (spec 018). */
 .bajar-pendientes { display: grid; gap: var(--e2); justify-items: start; }
 .bajar-pendientes p { margin: 0; }
+
+/* --- Números destacados y gráficos (Cobrar) --------------------------------------------------------
+ * Los colores de los gráficos salen de la skill dataviz y pasaron su validador de daltonismo (verde, azul y
+ * rojo, en ese orden, bien separados). El gris de "no se sabe" es de contexto: no carga identidad solo,
+ * siempre va con su nombre en la leyenda, y la lista de compañías tiene los mismos montos. */
+
+:root {
+  --g-cobrado: #16a34a;
+  --g-esperando: #2563eb;
+  --g-reclamar: #dc2626;
+  --g-no_se_sabe: #a1a1aa;
+  --g-pista: #f4f4f5;
+}
+
+.grupo-cobrado { --g: var(--g-cobrado); }
+.grupo-esperando { --g: var(--g-esperando); }
+.grupo-reclamar { --g: var(--g-reclamar); }
+.grupo-no_se_sabe { --g: var(--g-no_se_sabe); }
+
+.muestra { display: inline-block; width: 0.625rem; height: 0.625rem; border-radius: 3px; background: var(--g); flex: none; }
+
+.numeros { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--e2); }
+.numero-tarjeta {
+  display: grid; gap: 2px; align-content: start; padding: var(--e4);
+  background: var(--superficie); border: 1px solid var(--borde); border-radius: var(--radio); box-shadow: var(--sombra);
+}
+.numero-tarjeta.principal { grid-column: 1 / -1; }
+/* En el celular, los números chicos van en renglones: qué es a la izquierda, cuánto a la derecha. */
+.numero-tarjeta:not(.principal) { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: 'etiqueta valor' 'nota valor'; align-items: center; column-gap: var(--e3); padding: var(--e3) var(--e4); }
+.numero-tarjeta:not(.principal) .numero-etiqueta { grid-area: etiqueta; }
+.numero-tarjeta:not(.principal) .numero-valor { grid-area: valor; font-size: var(--t-base); }
+.numero-tarjeta:not(.principal) .numero-nota { grid-area: nota; }
+.numero-etiqueta { display: inline-flex; align-items: center; gap: var(--e2); font-size: var(--t-chico); font-weight: 500; color: var(--tinta-suave); }
+.numero-valor { font-size: var(--t-sub); font-weight: 650; letter-spacing: -0.02em; line-height: 1.25; overflow-wrap: anywhere; }
+.numero-tarjeta.principal .numero-valor { font-size: 2.25rem; }
+.numero-nota { font-size: var(--t-mini); color: var(--tinta-suave); }
+
+.graficos { display: grid; gap: var(--e4); }
+.grafico { margin: 0; display: grid; gap: var(--e3); align-content: start; }
+.grafico figcaption { display: grid; gap: var(--e2); }
+.grafico > .enlace { justify-self: start; }
+.leyenda { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: var(--e1) var(--e4); font-size: var(--t-mini); color: var(--tinta-suave); }
+.leyenda li { display: inline-flex; align-items: center; gap: var(--e2); }
+
+.barras { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
+/* Cada fila es un botón: el nombre arriba en el celular, al costado en la compu. El área que se toca es
+ * la fila entera, mucho más grande que la barra. */
+.barra-fila {
+  width: 100%; display: grid; grid-template-columns: 1fr auto; grid-template-areas: 'nombre valor' 'pista pista';
+  gap: var(--e1) var(--e3); align-items: center; min-height: var(--toque); padding: var(--e2);
+  background: none; color: var(--tinta); font-weight: 400; text-align: left; border-radius: var(--radio-chico);
+}
+.barra-fila:hover:not(:disabled), .barra-fila:focus-visible { background: var(--superficie-hundida); }
+.barra-nombre { grid-area: nombre; font-size: var(--t-chico); font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.barra-valor { grid-area: valor; font-size: var(--t-chico); font-weight: 600; font-variant-numeric: tabular-nums; }
+/* La barra: segmentos separados por 2px del color de la superficie, punta redondeada de 4px, base recta. */
+.barra-pista { grid-area: pista; display: flex; gap: 2px; height: 0.875rem; }
+.barra-pista.completa { background: var(--g-pista); border-radius: 4px; overflow: hidden; }
+.barra-parte { background: var(--g); min-width: 2px; transition: filter 0.15s; }
+.barra-parte:last-child { border-radius: 0 4px 4px 0; }
+.barra-pista.completa .barra-parte:last-child { border-radius: 0; }
+.barra-fila:hover .barra-parte { filter: brightness(1.08); }
+.lectura { font-size: var(--t-chico); min-height: 2.6em; }
+
+@media (min-width: 40rem) {
+  .numeros { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--e3); }
+  .numero-tarjeta:not(.principal) { grid-template-columns: none; grid-template-areas: none; align-items: start; padding: var(--e4); }
+  .numero-tarjeta:not(.principal) .numero-etiqueta, .numero-tarjeta:not(.principal) .numero-valor, .numero-tarjeta:not(.principal) .numero-nota { grid-area: auto; }
+  .numero-tarjeta:not(.principal) .numero-valor { font-size: var(--t-sub); }
+  .numero-tarjeta.principal { grid-column: auto; }
+  .numero-tarjeta.principal .numero-valor { font-size: var(--t-titulo); }
+  .barra-fila { grid-template-columns: 10rem 1fr 4.5rem; grid-template-areas: 'nombre pista valor'; }
+  .barra-valor { text-align: right; }
+}
+@media (min-width: 75rem) {
+  .graficos { grid-template-columns: 1fr 1fr; }
+  .barra-fila { grid-template-columns: 8.5rem 1fr 4rem; }
+}
+
+/* Cobrar: el resumen plegado al final. */
+.resumen-cobranzas > summary { margin: calc(-1 * var(--e2)) 0; }
+.compania-cobranza > button { justify-self: start; margin-top: var(--e2); }
+.compania-cobranza { scroll-margin-top: 4.5rem; }
+
+/* Hoy: el resumen de arriba. Cada número es un botón que lleva a lo suyo. */
+.numero-accion { display: grid; justify-content: stretch; align-items: start; align-content: start; min-height: 0; padding: var(--e4); justify-items: start; text-align: left; color: var(--tinta); font-weight: 400; text-decoration: none; cursor: pointer; transition: border-color 0.15s, box-shadow 0.15s; }
+.numero-accion:hover:not(:disabled) { background: var(--superficie); border-color: var(--borde-fuerte); box-shadow: 0 2px 8px rgb(0 0 0 / 0.08); color: var(--tinta); }
+.resumen-hoy .numero-tarjeta:first-child { grid-column: auto; }
+.resumen-hoy .numero-valor { font-size: var(--t-titulo); }
+.hoy section[id] { scroll-margin-top: 4.5rem; }
+@media (max-width: 39.99rem) {
+  .resumen-hoy { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .resumen-hoy .numero-tarjeta { grid-template-columns: none; grid-template-areas: none; align-items: start; padding: var(--e3); }
+  .resumen-hoy .numero-tarjeta .numero-etiqueta, .resumen-hoy .numero-tarjeta .numero-valor, .resumen-hoy .numero-tarjeta .numero-nota { grid-area: auto; }
+}

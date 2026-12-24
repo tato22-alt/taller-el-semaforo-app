@@ -1,6 +1,6 @@
 # Spec 005 — Rediseño: cuatro secciones, un sistema de diseño, y una app que se usa
 
-**Estado:** aprobada por Luciano el 2026-12-23 ("hacelo vos"). **Paso 1 hecho** (abajo, §4).
+**Estado:** aprobada por Luciano el 2026-12-23 ("hacelo vos"). **Pasos 1 y 3 hechos, y el arranque del 2** (§4 y §5).
 **No toca la base:** ni tablas, ni vistas, ni el robot, ni la herramienta de presupuestos.
 
 Salió de recorrer las 9 pantallas en un navegador de verdad, en celular (390 px) y en compu, contra una
@@ -117,6 +117,35 @@ Lo que no cambia: la herramienta de presupuestos, el robot y la base.
   fondos de la app.
 
 Lo que todavía no cambió: el contenido de cada pantalla (pasos 2 a 5).
+
+---
+
+## 5. Gráficos y números, hechos el 2026-12-24 (con la skill dataviz)
+
+**Cobrar (Cobranzas):**
+- **Cuatro números arriba:** te deben (el grande), a reclamar, sin señal de envío y no se ve el pago,
+  cada uno con su cantidad de facturas. Todos son montos de `vw_cobranzas`.
+- **Gráfico "Lo que te deben, por compañía":** una barra por compañía que debe, todas en la misma
+  escala, partida en a reclamar (rojo) y esperando pago (azul). Cada barra mide exactamente la `deuda`
+  que da la base: **el navegador no suma plata**, sólo calcula qué porcentaje del ancho ocupa cada parte.
+- **Gráfico "Cuánto de lo facturado ya cobraste":** una barra al 100 % por compañía (el 100 % es el
+  `facturado` de la base), con cobrado, esperando, a reclamar y no se sabe; lo anulado queda como el
+  fondo. Al lado, el porcentaje cobrado, que es una lectura de dos magnitudes de la base (principio III).
+  Primero las que menos cobraron; se ven 8 y el resto con "Ver las N".
+- **Cada barra es un botón** (RF-509): al tocarla se abren las facturas de esa compañía y la pantalla
+  baja hasta ella. Al pasar el mouse o el dedo, una línea debajo del gráfico dice los montos exactos.
+  La lista de compañías tiene los mismos montos, para quien no usa el gráfico.
+- **Colores:** verde, azul y rojo, en ese orden, pasaron el validador de daltonismo de la skill dataviz
+  (separación ΔE ≥ 29). El gris de "no se sabe" es de contexto y siempre va con su nombre en la leyenda.
+- **Lo que quiere decir cada estado** pasó a un "¿Qué quiere decir cada estado?" plegado al final.
+
+**Hoy:** arriba, cuatro números que llevan a su acción: lo que hay para hacer hoy, los autos en el taller,
+los turnos de la semana (bajan hasta su sección) y lo que hay para reclamar a las compañías (lleva a
+Cobrar). Hoy como lista única de tareas (paso 2 completo) queda para el próximo paso.
+
+La lógica está en `src/dominio/graficos.ts`, con sus tests. Como todo `dominio/`, no importa nada del
+proyecto: declara la forma mínima de una fila de `vw_cobranzas` que necesita, y un test verifica que
+conoce todos los estados que define `cobranzas.ts`.
 
 ---
 
